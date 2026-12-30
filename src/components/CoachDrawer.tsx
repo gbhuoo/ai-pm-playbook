@@ -69,10 +69,13 @@ export function CoachDrawer({
       if (apiSettings.provider === 'gemini') {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           apiSettings.model || 'gemini-2.5-flash',
-        )}:generateContent?key=${encodeURIComponent(apiSettings.apiKey.trim())}`
+        )}:generateContent`
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiSettings.apiKey.trim(),
+          },
           body: JSON.stringify({
             system_instruction: { parts: [{ text: coach.systemPrompt }] },
             contents: nextHistory.map((m) => ({
@@ -136,7 +139,9 @@ export function CoachDrawer({
                 <div>
                   <h2 className="text-[15px] font-semibold text-[var(--ink)]">AI Product Coach 工作台</h2>
                   <p className="text-[11.5px] text-[var(--ink-muted)]">
-                    {apiSettings.apiKey ? `已启用实时对话（${apiSettings.model}）` : '免配置一键复制模式 · 可选填 Key 直聊'}
+                    {apiSettings.apiKey
+                      ? `已启用 BYOK 直连（${apiSettings.model} · ${apiSettings.rememberKey ? '本机记住' : '仅本页会话'}）`
+                      : '免配置一键复制模式 · 可选填 Key 直聊'}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -223,6 +228,9 @@ export function CoachDrawer({
                   placeholder="粘贴你的提案、任务契约、RAG 策略或回答草稿……"
                   className="w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 py-2 text-xs leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
                 />
+                <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                  隐私与核验提醒：提交内容会发往所选模型服务商（第三方中转可见），请勿粘贴客户隐私、密钥或公司机密；AI 批改可能出错，请自行核实。
+                </p>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"

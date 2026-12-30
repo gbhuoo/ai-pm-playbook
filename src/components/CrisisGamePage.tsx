@@ -60,11 +60,19 @@ export function CrisisGamePage({ bestScore, onFinish, onOpenCoach }: CrisisGameP
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
-            危机演练：12% 幻觉率飙升（4 幕分支剧情）
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">
+              危机演练：12% 幻觉率飙升（4 幕分支剧情）
+            </h1>
+            <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)]">
+              教学模拟演练
+            </span>
+          </div>
           <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-            模拟 ResolveFlow AI 灰度首周的真实事故现场，在三条状态槽压力下练出止血与复盘肌肉记忆。
+            基于虚构案例 <strong>ResolveFlow AI</strong> 的灰度首周事故推演，在客户信任、工程协同与合规安全三条状态槽压力下练习止血与复盘。
+          </p>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            以下数字与剧情为教学模拟数据，不代表真实产品或行业基准。
           </p>
         </div>
         {bestScore !== null && (
@@ -175,6 +183,11 @@ export function CrisisGamePage({ bestScore, onFinish, onOpenCoach }: CrisisGameP
                   <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     {picked.feedback}
                   </p>
+                  <p className="mt-2 font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+                    本幕影响：客户信任 {picked.trustDelta >= 0 ? `+${picked.trustDelta}` : picked.trustDelta} · 工程协同{' '}
+                    {picked.engDelta >= 0 ? `+${picked.engDelta}` : picked.engDelta} · 合规安全{' '}
+                    {picked.complianceDelta >= 0 ? `+${picked.complianceDelta}` : picked.complianceDelta}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -202,7 +215,7 @@ export function CrisisGamePage({ bestScore, onFinish, onOpenCoach }: CrisisGameP
                 </h2>
                 <p className="text-xs text-[var(--ink-secondary)]">
                   {finalScore >= 90
-                    ? '顶级处置水准：先止血、早透明、修根因、沉淀永久 Eval 门禁。'
+                    ? '高水准处置：先止血、早透明、修根因、沉淀自动化回归门禁。'
                     : finalScore >= 60
                       ? '整体可控，建议复盘扣分幕次的响应顺序。'
                       : '出现明显信任或合规失守，强烈建议重玩一遍巩固肌肉记忆。'}

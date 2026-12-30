@@ -12,14 +12,14 @@ import { ExplainerStage } from "/core/runtime/stage.js";
 import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
 
 const SHOTS = [
-  [0, 6.2, "前线部署的头号陷阱", "把三个客户的需求做成三套烟囱", "去客户现场做前线部署，最容易掉进定制泥潭：每签一单，就堆出一套互不相通的脚本。"],
-  [6.2, 12.6, "外包化吞噬产品研发", "团队越忙，边际成本越高", "很快你的团队就会被定制工单淹没，看似收入增长，实则退化成毛利极低的外包项目组。"],
-  [12.6, 19.2, "可构建抽象棱镜", "连续 3 家共性痛点才进平台底座", "破局核心叫做可构建抽象：先驻场解决首客痛点，直到在三家客户身上验证共性，再抽进底座。"],
-  [19.2, 26.0, "共享内核 + 轻量配置", "一套平台规则服务十倍客户规模", "沉淀出共享平台内核，加上轻量参数配置层。新客户上线不再写代码，而是调模板开开关。"],
-  [26.0, 32.2, "把现场洞察变成复利", "FDE 的终极目标 = 让自己从现场毕业", "记住，优秀的前线部署工程师与产品经理，永远以标准化产品复利为终点，而不是守着定制。"],
+  [0, 8.4, "前线部署的常见陷阱", "把三个客户的需求做成三套互不相通的烟囱", "去客户现场做前线部署，最容易掉进定制泥潭：每签一单，就堆出一套互不相通的临时脚本。"],
+  [8.4, 17.1, "定制外包化吞噬产品研发", "维护负担不断累积，挤占平台迭代资源", "很快研发团队就会被定制工单淹没，看似签单在涨，实际上却逐渐滑向高维护的外包模式。"],
+  [17.1, 27.2, "可构建抽象棱镜", "≥3 家验证共性再入底座（课程经验法则）", "破局核心是可构建抽象：同时深入多家现场看清共性与差异，按课程经验法则验证至少三家共性再入底座。"],
+  [27.2, 36.1, "共享内核 + 轻量配置层", "以配置复用为主，持续压缩定制代码占比", "沉淀出共享平台内核，加上轻量参数配置层，新客户上线以配置与模板为主，定制代码越来越少。"],
+  [36.1, 47.2, "把现场洞察沉淀为产品复利", "FDE 持续连接现场，将共性转化为平台复用", "记住，优秀的前线部署工程师与产品经理，始终以标准化产品复利为目标，把现场洞察沉淀进平台。"],
 ];
 
-const DUR = 32.2;
+const DUR = 47.2;
 const st = new ExplainerStage({
   id: "fde-abstraction-explainer",
   title: document.title,
@@ -28,11 +28,11 @@ const st = new ExplainerStage({
   bg: "#FFFFFF",
   chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
   events: [
-    [0.2, "click"], [2.2, "pop"], [4.2, "data_tick"],
-    [6.2, "whoosh"], [8.4, "sub_drop"], [10.6, "glitch"],
-    [12.6, "whoosh"], [15.0, "radar_ping"], [17.4, "pop"],
-    [19.2, "whoosh"], [21.4, "click"], [23.8, "stamp"],
-    [26.0, "whoosh"], [28.4, "pop"], [30.6, "chime"],
+    [0.2, "click"], [2.8, "pop"], [5.6, "data_tick"],
+    [8.4, "whoosh"], [11.4, "sub_drop"], [14.4, "glitch"],
+    [17.1, "whoosh"], [20.6, "radar_ping"], [24.0, "pop"],
+    [27.2, "whoosh"], [30.2, "click"], [33.4, "stamp"],
+    [36.1, "whoosh"], [39.8, "pop"], [45.4, "chime"],
   ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
 });
 
@@ -124,37 +124,48 @@ function drawDotGrid() {
     }
   }
 }
+function getShotIdx(t) {
+  const idx = SHOTS.findIndex((s) => t >= s[0] && t < s[1]);
+  return idx >= 0 ? idx : SHOTS.length - 1;
+}
 function drawTopBand(t) {
-  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const shotIdx = getShotIdx(t);
+  const shot = SHOTS[shotIdx];
   const alpha = smoothstep(0, 0.35, t - shot[0]);
+  const barColor = shotIdx === 1 ? red : (shotIdx === 2 || shotIdx === 3) ? accent : shotIdx === 4 ? ok : ink;
+  const subColor = shotIdx === 1 ? red : shotIdx === 4 ? ok : accent;
+
   c.fillStyle = "#F8FAFC"; c.fillRect(0, 0, st.W, 168);
   c.fillStyle = "#E2E8F0"; c.fillRect(0, 168, st.W, 2);
-  c.fillStyle = shot[0] === 6.2 ? red : shot[0] >= 12.6 && shot[0] < 26.0 ? accent : shot[0] >= 26.0 ? ok : ink;
+  c.fillStyle = barColor;
   c.fillRect(0, 0, 14, 168);
 
   c.save(); c.globalAlpha = 0.25 + 0.75 * alpha;
   st.drawText(shot[2], 84, 62, {
-    size: 48, maxWidth: 1200, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
+    size: 46, maxWidth: 1260, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
   });
   st.drawText(shot[3], 84, 122, {
-    size: 31, maxWidth: 1120, weight: 500, align: "left", baseline: "middle",
-    color: shot[0] === 6.2 ? red : accent, family: sans, role: "subtitle",
+    size: 29, maxWidth: 1260, weight: 500, align: "left", baseline: "middle",
+    color: subColor, family: sans, role: "subtitle",
   });
   c.restore();
 
   const pct = clamp(t / DUR, 0, 1);
-  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 108, 340, 6);
-  c.fillStyle = shot[0] === 6.2 ? red : accent; c.fillRect(1480, 108, 340 * pct, 6);
-  st.drawText(`EP06 · FDE 抽象 · ${SHOTS.indexOf(shot) + 1}/5`, 1820, 74, {
+  st.drawText("教学模拟数据", 1820, 36, {
+    size: 18, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: "#64748B", family: sans, role: "label",
+  });
+  st.drawText(`EP06 · FDE 抽象 · ${shotIdx + 1}/5`, 1820, 78, {
     size: 21, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: muted, family: mono, role: "label",
   });
+  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 114, 340, 6);
+  c.fillStyle = subColor; c.fillRect(1480, 114, 340 * pct, 6);
 }
 function drawCaption(t) {
-  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const shot = SHOTS[getShotIdx(t)];
   const barY = st.H - 84;
-  rbox(st.W / 2, barY, 1380, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  rbox(st.W / 2, barY, 1580, 64, 32, "rgba(11,18,32,0.92)", null, 0);
   st.drawText(shot[4], st.W / 2, barY + 1, {
-    size: 26, maxWidth: 1300, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
+    size: 24, maxWidth: 1500, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
   });
 }
 
@@ -162,8 +173,8 @@ function drawScene(t) {
   c.fillStyle = paper; c.fillRect(0, 0, st.W, st.H);
   drawDotGrid();
 
-  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
-  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const shotIdx = getShotIdx(t);
+  const shot = SHOTS[shotIdx];
   const lt = t - shot[0];
   const breathe = Math.sin(t * 1.3) * 0.01;
 
@@ -185,7 +196,7 @@ function drawScene(t) {
     }
 
     if (shotIdx === 1) {
-      // 外包泥潭：边际成本越堆越高
+      // 外包泥潭：维护负担累积
       [0, 1, 2, 3].forEach((i) => {
         const h = 0.14 + i * 0.11;
         const x = 420 + i * 355;
@@ -194,14 +205,14 @@ function drawScene(t) {
           size: 25, maxWidth: 200, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "node",
         });
       });
-      rbox(960, 325, 620, 74, 14, redSoft, red, 2.4);
-      st.drawText("维护工单线性膨胀 → 退化为低毛利外包", 960, 325, {
-        size: 26, maxWidth: 580, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+      rbox(960, 325, 660, 74, 14, redSoft, red, 2.4);
+      st.drawText("维护工单持续膨胀 → 滑向高维护外包", 960, 325, {
+        size: 26, maxWidth: 620, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
       });
     }
 
     if (shotIdx === 2) {
-      // 3 客痛点汇聚进中心棱镜（Buildable Abstractions）
+      // 多客现场痛点汇聚进中心棱镜（Buildable Abstractions）
       const ys = [415, 575, 735];
       ["客户 A", "客户 B", "客户 C"].forEach((lbl, i) => {
         rbox(360, ys[i], 210, 62, 12, "#F8FAFC", "#64748B", 2);
@@ -215,9 +226,9 @@ function drawScene(t) {
       st.drawText("可构建抽象棱镜", 960, 725, {
         size: 26, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
       });
-      rbox(960, 330, 340, 60, 12, accentSoft, accent, 2.2);
-      st.drawText("共性 ≥ 3 家才入底座", 960, 330, {
-        size: 22, maxWidth: 315, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "label",
+      rbox(960, 330, 440, 60, 12, accentSoft, accent, 2.2);
+      st.drawText("≥3 家验证共性（课程经验法则）", 960, 330, {
+        size: 21, maxWidth: 410, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "label",
       });
 
       drawArrow(1125, 575, 1345, 575, ok, 5);
@@ -245,7 +256,7 @@ function drawScene(t) {
     }
 
     if (shotIdx === 4) {
-      // 边际成本趋近零，规模化复利
+      // 共享底座规模化复用，边际交付成本持续下降
       [0, 1, 2, 3].forEach((i) => {
         const h = lerp(0.18, 0.18 + i * 0.11, clamp(spring((lt - i * 0.2) / 0.6, 0.84, 1.0), 0, 1));
         const x = 420 + i * 355;
@@ -254,9 +265,9 @@ function drawScene(t) {
           size: 25, maxWidth: 220, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
         });
       });
-      rbox(960, 325, 650, 74, 14, okSoft, ok, 2.4);
-      st.drawText("1 套标准底座 → 边际交付成本收敛趋近于 0", 960, 325, {
-        size: 26, maxWidth: 610, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "callout",
+      rbox(960, 325, 660, 74, 14, okSoft, ok, 2.4);
+      st.drawText("1 套共享底座 → 边际交付成本持续下降", 960, 325, {
+        size: 26, maxWidth: 620, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "callout",
       });
     }
   });

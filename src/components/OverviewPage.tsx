@@ -93,7 +93,7 @@ export function OverviewPage({
           在这里动手练出肌肉直觉。
         </h1>
         <p className="mt-4 max-w-[68ch] text-[15.5px] leading-relaxed text-[var(--ink-secondary)]">
-          围绕通用 B2B 沙盒案例 <strong>ResolveFlow AI</strong>，通过「6 集 3D 原理微课 → 4 大交互微实验 → 分支危机演练 → 13 项五件套剧本 → AI 教练批改」闭环，帮你完成从功能交付思维向概率性 AI 产品创造者的跃迁。
+          围绕通用 B2B 虚构沙盒案例 <strong>ResolveFlow AI</strong>（V1.1 修订版，业务数字均为教学模拟），通过「6 集 3D 原理微课 → 4 大交互微实验 → 教学危机模拟演练 → 13 项五件套剧本 → AI 教练批改」闭环，帮助你从功能交付思维转向概率性 AI 产品设计与评估实践。
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -231,7 +231,7 @@ export function OverviewPage({
               <h3 className="text-[14.5px] font-semibold">双人中文导读播客</h3>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              由 NotebookLM 基于《AI 产品经理通用实战 Playbook》五册核心精要生成的通勤音频导读（6:12）。
+              基于《AI 产品经理通用实战 Playbook V1.1》审校核心精要生成的双人通勤音频导读（5:45，由 NotebookLM 语音合成）。
             </p>
             {podcastSrc ? (
               <audio controls preload="metadata" src={podcastSrc} className="mt-4 w-full" />
@@ -296,7 +296,7 @@ export function OverviewPage({
               先看懂，再亲手把它玩崩
             </h2>
             <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              4 个紧扣 ResolveFlow AI 的交互微实验，顶部均内嵌对应 3D 原理微课；外加 1 场 12% 幻觉率飙升危机剧本。
+              4 个紧扣 ResolveFlow AI 的交互微实验（教学模拟数据），顶部均内嵌对应 3D 原理微课；外加 1 场 12% 幻觉率飙升教学危机演练。
             </p>
           </div>
           <button
@@ -312,26 +312,26 @@ export function OverviewPage({
           {[
             {
               id: 'iron' as LabId,
-              title: 'Lab 1 · AI 性能铁三角与盈亏红线推演器（配套 EP02）',
-              desc: '拖动延迟、模型档位、重试率与人工审核比例，直观看到单单全成本何时击穿 $6.50 人工基准。',
+              title: 'Lab 1 · AI 性能铁三角与分层路由推演器（配套 EP02）',
+              desc: '切换轻量 / 分层路由（80/20）/ 均衡 / 旗舰档位，拖动重试率、人工接管比例与日均单量，观察单单全成本何时击穿 $6.50 人工基准（教学模拟数据）。',
               done: Boolean(completedLabs.iron),
             },
             {
               id: 'rag' as LabId,
               title: 'Lab 2 · RAG 切分与元数据过滤 X 光透视仪（配套 EP03）',
-              desc: '一键对比 4 档策略，亲眼看 2024 旧文档如何诱发幻觉，加上状态过滤后如何恢复 96% 忠实度。',
+              desc: '一键对比 4 档策略，亲眼看 2024 旧文档如何污染检索导致错答，加上状态过滤后答案正确率如何回到 96%（教学模拟数据）。',
               done: Boolean(completedLabs.rag),
             },
             {
               id: 'mcp' as LabId,
               title: 'Lab 3 · MCP 泳道权限配置与 $500 注入攻防（配套 EP04）',
-              desc: '为工单 6 步分配职责泳道与 A0–A4 自主度，亲手发动提示词注入攻击检验防线是否被击穿。',
+              desc: '为工单 6 步分配职责泳道（含服务端鉴权接口）与 A0–A4 自主度（本课程教学刻度），发动 $500 提示词注入攻击检验纵深防线。',
               done: Boolean(completedLabs.mcp),
             },
             {
               id: 'eval' as LabId,
-              title: 'Lab 4 · 5 次一致性压测与偏见放大器（配套 EP05）',
-              desc: '对比模糊 Prompt 漂移与双验证器收敛；拖动大客英文工单占比，体验代理变量偏见与校准效果。',
+              title: 'Lab 4 · 5 次稳定性冒烟测试与偏见放大器（配套 EP05）',
+              desc: '对比模糊 Prompt 漂移与双验证器收敛；拖动大客英文工单占比，体验样本失衡（代表性偏差）如何被均值掩盖，以及三阶段校准效果。',
               done: Boolean(completedLabs.eval),
             },
           ].map((item) => (
@@ -364,7 +364,7 @@ export function OverviewPage({
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--danger)]" />
                 <span className="text-[14.5px] font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
-                  危机模拟 · 灰度首周幻觉率飙升至 12%（4 幕分支剧情）
+                  危机模拟 · 灰度首周幻觉率飙升至 12%（4 幕教学演练）
                 </span>
                 {crisisBestScore !== null && (
                   <span className="rounded-full bg-[var(--ok-soft)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ok)]">
@@ -373,7 +373,7 @@ export function OverviewPage({
                 )}
               </div>
               <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                限时在客户信任、工程协同与合规安全三条状态槽下做出关键决策，练出事故响应肌肉记忆。
+                在客户信任、工程协同与合规安全三条状态槽下做出关键决策，练出止血、透明通报与回归沉淀的事故响应习惯（教学模拟演练）。
               </p>
             </div>
             <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />

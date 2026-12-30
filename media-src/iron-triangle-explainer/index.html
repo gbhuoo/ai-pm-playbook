@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>AI 性能铁三角与模型蒸馏：守住 6.50 美元盈亏红线</title>
+<title>AI 性能铁三角与分层路由：守住 $6.50 盈亏红线</title>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
 </head>
 <body>
@@ -12,14 +12,14 @@ import { ExplainerStage } from "/core/runtime/stage.js";
 import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
 
 const SHOTS = [
-  [0, 6.2, "AI 性能铁三角", "质量、延迟、成本永远相互拉扯", "做 AI 产品永远绕不开铁三角：质量、延迟和成本三者彼此牵制，不可能全都要满格。"],
-  [6.2, 12.6, "隐性成本悄悄吞掉利润", "重试率 + 人工审核叠出账单炸弹", "真正吃掉毛利的往往不是单次调用费，而是失败重试率和人工兜底审核的隐性成本。"],
-  [12.6, 19.2, "全用旗舰模型 = 亏本倒挂", "单单 $7.80 击穿 $6.50 人工基准", "如果每张工单都硬塞旗舰大模型，单单全成本高达七点八美元，直接击穿六点五美元人工红线。"],
-  [19.2, 26.0, "分层路由 + 模型蒸馏", "80% 轻量快模型，20% 难单转旗舰", "聪明的解法是分层路由与蒸馏：八成常规工单走轻量小模型，只把二成疑难杂症交给旗舰。"],
-  [26.0, 32.2, "守住 $2.40 健康甜点区", "延迟减半，每单净省 $4.10", "最终单单成本压回二点四美元，响应更快、质量达标，每处理一单净赚四点一美元毛利空间。"],
+  [0, 9.4, "AI 性能铁三角", "质量、延迟与成本在给定条件下相互牵制", "做 AI 产品常面对性能铁三角：质量、延迟与成本彼此牵制，给定技术条件下很难同时满格。"],
+  [9.4, 18.2, "隐性成本悄悄推高账单", "重试率 + 人工审核叠出真实单单成本", "真正拉高单单成本的往往不是调用费，而是失败重试开销和人工兜底审核这两层隐性支出。"],
+  [18.2, 26.5, "全用旗舰模型 = 成本倒挂", "单单 $7.80 击穿 $6.50 人工基准线", "若每张工单都硬塞旗舰模型，单单全成本高达七点八美元，直接击穿六点五美元人工红线。"],
+  [26.5, 36.9, "分层路由按难度分流请求", "80% 轻量模型（可用蒸馏获取），20% 难单转旗舰", "降本核心是分层路由：八成常规单走轻量模型，两成疑难单转旗舰；轻量模型可通过模型蒸馏离线训练获得。"],
+  [36.9, 48.4, "守住 $2.40 成本健康区", "相对 $6.50 人工基准，单单降本 $4.10", "分层路由后，单单成本压回二点四美元且质量达标，相对六点五美元人工基准，每单降本四点一美元。"],
 ];
 
-const DUR = 32.2;
+const DUR = 48.4;
 const st = new ExplainerStage({
   id: "iron-triangle-explainer",
   title: document.title,
@@ -28,11 +28,11 @@ const st = new ExplainerStage({
   bg: "#FFFFFF",
   chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
   events: [
-    [0.2, "pop"], [2.2, "click"], [4.0, "data_tick"],
-    [6.2, "whoosh"], [8.4, "data_tick"], [10.4, "click"],
-    [12.6, "whoosh"], [14.8, "sub_drop"], [16.8, "glitch"],
-    [19.2, "whoosh"], [21.2, "pop"], [23.6, "radar_ping"],
-    [26.0, "whoosh"], [28.2, "stamp"], [30.6, "chime"],
+    [0.2, "pop"], [3.2, "click"], [6.2, "data_tick"],
+    [9.4, "whoosh"], [12.4, "data_tick"], [15.4, "click"],
+    [18.2, "whoosh"], [21.0, "sub_drop"], [23.6, "glitch"],
+    [26.5, "whoosh"], [29.8, "pop"], [33.4, "radar_ping"],
+    [36.9, "whoosh"], [40.8, "stamp"], [46.6, "chime"],
   ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
 });
 
@@ -133,37 +133,48 @@ function drawDotGrid() {
     }
   }
 }
+function getShotIdx(t) {
+  const idx = SHOTS.findIndex((s) => t >= s[0] && t < s[1]);
+  return idx >= 0 ? idx : SHOTS.length - 1;
+}
 function drawTopBand(t) {
-  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const shotIdx = getShotIdx(t);
+  const shot = SHOTS[shotIdx];
   const alpha = smoothstep(0, 0.35, t - shot[0]);
+  const barColor = shotIdx === 2 ? red : shotIdx === 3 ? accent : shotIdx === 4 ? ok : ink;
+  const subColor = shotIdx === 2 ? red : shotIdx === 4 ? ok : accent;
+
   c.fillStyle = "#F8FAFC"; c.fillRect(0, 0, st.W, 168);
   c.fillStyle = "#E2E8F0"; c.fillRect(0, 168, st.W, 2);
-  c.fillStyle = shot[0] === 12.6 ? red : shot[0] >= 19.2 && shot[0] < 26.0 ? accent : shot[0] >= 26.0 ? ok : ink;
+  c.fillStyle = barColor;
   c.fillRect(0, 0, 14, 168);
 
   c.save(); c.globalAlpha = 0.25 + 0.75 * alpha;
   st.drawText(shot[2], 84, 62, {
-    size: 48, maxWidth: 1200, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
+    size: 46, maxWidth: 1260, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
   });
   st.drawText(shot[3], 84, 122, {
-    size: 31, maxWidth: 1120, weight: 500, align: "left", baseline: "middle",
-    color: shot[0] === 12.6 ? red : accent, family: sans, role: "subtitle",
+    size: 29, maxWidth: 1260, weight: 500, align: "left", baseline: "middle",
+    color: subColor, family: sans, role: "subtitle",
   });
   c.restore();
 
   const pct = clamp(t / DUR, 0, 1);
-  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 108, 340, 6);
-  c.fillStyle = shot[0] === 12.6 ? red : accent; c.fillRect(1480, 108, 340 * pct, 6);
-  st.drawText(`EP02 · 铁三角蒸馏 · ${SHOTS.indexOf(shot) + 1}/5`, 1820, 74, {
+  st.drawText("教学模拟数据", 1820, 36, {
+    size: 18, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: "#64748B", family: sans, role: "label",
+  });
+  st.drawText(`EP02 · 铁三角路由 · ${shotIdx + 1}/5`, 1820, 78, {
     size: 21, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: muted, family: mono, role: "label",
   });
+  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 114, 340, 6);
+  c.fillStyle = subColor; c.fillRect(1480, 114, 340 * pct, 6);
 }
 function drawCaption(t) {
-  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const shot = SHOTS[getShotIdx(t)];
   const barY = st.H - 84;
-  rbox(st.W / 2, barY, 1380, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  rbox(st.W / 2, barY, 1580, 64, 32, "rgba(11,18,32,0.92)", null, 0);
   st.drawText(shot[4], st.W / 2, barY + 1, {
-    size: 26, maxWidth: 1300, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
+    size: 24, maxWidth: 1500, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
   });
 }
 
@@ -182,15 +193,14 @@ function drawScene(t) {
   c.fillStyle = paper; c.fillRect(0, 0, st.W, st.H);
   drawDotGrid();
 
-  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
-  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const shotIdx = getShotIdx(t);
+  const shot = SHOTS[shotIdx];
   const lt = t - shot[0];
   const breathe = Math.sin(t * 1.35) * 0.01;
 
   st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.42) * 5, y: 0, shake: shotIdx === 2 && lt > 1.8 && lt < 2.6 ? 6 : 0, t }, () => {
     if (shotIdx === 0) {
       // 3D 三角形底座连接三根等距柱
-      const pts = [[540, 690], [960, 430], [1380, 690]];
       c.save(); c.strokeStyle = "#CBD5E1"; c.lineWidth = 5;
       c.beginPath(); c.moveTo(540, 690); c.lineTo(960, 430); c.lineTo(1380, 690); c.closePath(); c.stroke(); c.restore();
 
@@ -210,7 +220,7 @@ function drawScene(t) {
       });
 
       rbox(960, 770, 360, 56, 28, "#F8FAFC", "#CBD5E1", 2);
-      st.drawText("不可能三角 · 需动态权衡", 960, 770, {
+      st.drawText("三角权衡 · 需动态取舍", 960, 770, {
         size: 22, maxWidth: 330, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "callout",
       });
     }
@@ -266,8 +276,8 @@ function drawScene(t) {
       drawArrow(965, 595, 1285, 700, amber, 3.5, true);
 
       isoBlock(1460, 445, 0.28, 0.22, 0.16, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
-      st.drawText("80% 轻量蒸馏模型", 1460, 530, {
-        size: 25, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      st.drawText("80% 轻量模型（可用蒸馏获取）", 1460, 530, {
+        size: 23, maxWidth: 360, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
       });
 
       isoBlock(1460, 735, 0.24, 0.20, 0.16, AMB_T, AMB_F, AMB_S, "#92400E", 1, 0);
@@ -283,8 +293,8 @@ function drawScene(t) {
       st.drawText("$7.80", 640, 355, {
         size: 52, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
       });
-      st.drawText("优化前 · 亏损", 640, 840, {
-        size: 26, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: muted, family: sans, role: "node",
+      st.drawText("全用旗舰 · 倒挂", 640, 840, {
+        size: 26, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: muted, family: sans, role: "node",
       });
 
       drawArrow(800, 625, 1080, 625, ok, 4.5);
@@ -294,8 +304,8 @@ function drawScene(t) {
       st.drawText("$2.40", 1250, 565, {
         size: 56, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: ok, family: mono, role: "metric",
       });
-      st.drawText("蒸馏后 · 净省 $4.10/单", 1250, 840, {
-        size: 26, maxWidth: 360, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      st.drawText("分层路由后 · 单单降本 $4.10", 1250, 840, {
+        size: 25, maxWidth: 400, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
       });
     }
   });

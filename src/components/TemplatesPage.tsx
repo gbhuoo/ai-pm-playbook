@@ -49,7 +49,7 @@ export function TemplatesPage({ drafts, onFieldChange, onOpenCoach }: TemplatesP
           8 套在线可填模板工作台
         </h1>
         <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-          所有草稿自动保存在本机浏览器。填完可一键导出 Markdown，或直接带上下文召唤 AI 教练批改。
+          所有草稿自动保存在本机浏览器，填完可一键导出 Markdown，或直接带上下文召唤 AI 教练批改。模板结构与 A0–A4 / R0–R4 刻度为本课程教学框架（非行业标准）；提交给 AI 前请删除客户隐私、密钥与公司机密，并遵守所在组织的 AI 使用政策。
         </p>
       </div>
 

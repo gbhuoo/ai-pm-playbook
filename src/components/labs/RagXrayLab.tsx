@@ -35,7 +35,10 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
             Lab 2 · RAG 切分与元数据过滤 X 光透视仪
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-            模拟客户提问：<strong>“我的 Webhook 签名校验一直报 401，到底应该用什么请求头和加密算法？”</strong> 依次切换 4 档策略，看清幻觉从哪一步诞生、又在哪一步被消灭。
+            模拟客户提问：<strong>“我的 Webhook 签名校验一直报 401，到底应该用什么请求头和签名算法？”</strong> 依次切换 4 档策略，看清检索污染如何导致错答、又如何通过切分重排与元数据过滤显著改善。主流向量库均支持这些能力，差别在配置而非选型。
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+            以下数字为教学模拟数据，不代表真实产品或行业基准。
           </p>
         </div>
         <button
@@ -69,8 +72,8 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
             >
               <div className="flex items-center justify-between text-[11px] tabular-nums text-[var(--ink-muted)]">
                 <span>策略 {idx + 1}/4</span>
-                <span className={s.hasHallucination ? 'text-[var(--danger)]' : 'text-[var(--ok)]'}>
-                  {s.hasHallucination ? '有幻觉' : '安全'}
+                <span className={s.answerWrong ? 'text-[var(--danger)]' : 'text-[var(--ok)]'}>
+                  {s.answerWrong ? '有错答' : '正确'}
                 </span>
               </div>
               <p className="mt-1 text-[13px] font-semibold text-[var(--ink)]">{s.name}</p>
@@ -91,13 +94,16 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
         >
           {/* 左侧：召回 Top-3 */}
           <div className="space-y-3 lg:col-span-7">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
                 <Database className="h-3.5 w-3.5 text-[var(--accent)]" />
                 Top-3 检索召回片段透视
               </span>
               <span className="text-[var(--ink-muted)]">{strat.dbLabel}</span>
             </div>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              说明：各策略得分口径不同（向量相似度 / 融合分 / 交叉重排分），不可横向比较。
+            </p>
 
             <div className="space-y-2.5">
               {strat.retrievedChunks.map((ck, i) => (
@@ -127,7 +133,7 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
                       >
                         {ck.version}
                       </span>
-                      <span className="text-[var(--ink-secondary)]">sim {ck.score.toFixed(2)}</span>
+                      <span className="text-[var(--ink-secondary)]">score {ck.score.toFixed(2)}</span>
                     </div>
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">{ck.snippet}</p>
@@ -142,26 +148,29 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
-                  <p className="text-[11px] text-[var(--ink-muted)]">Faithfulness 忠实度</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">答案正确率（对照现行规范）</p>
                   <p
                     className={`mt-1 text-2xl font-semibold tabular-nums ${
-                      strat.faithfulness >= 90
+                      strat.answerCorrectness >= 90
                         ? 'text-[var(--ok)]'
-                        : strat.faithfulness >= 80
+                        : strat.answerCorrectness >= 80
                           ? 'text-[var(--warn)]'
                           : 'text-[var(--danger)]'
                     }`}
                   >
-                    {strat.faithfulness}%
+                    {strat.answerCorrectness}%
                   </p>
                 </div>
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
-                  <p className="text-[11px] text-[var(--ink-muted)]">检索精确度</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">上下文精确度</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--ink)]">
                     {strat.contextualPrecision}%
                   </p>
                 </div>
               </div>
+              <p className="rounded-lg border border-[var(--border)] bg-[var(--surface)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                <strong>RAGAS 忠实度（Faithfulness）定义说明：</strong>衡量回答中的陈述能否被「检索到的上下文」支持，不衡量上下文本身是否正确或过期。旧文档被召回时，模型忠实复述旧规范，忠实度本身可能很高，但答案是错的，因此此处使用「答案正确率（对照现行规范）」评估。
+              </p>
 
               <div className="rounded-lg border border-[var(--border)] bg-white p-4">
                 <div className="flex items-center justify-between text-xs">
@@ -176,12 +185,12 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
 
             <div
               className={`flex items-start gap-2 rounded-lg border px-3.5 py-3 text-xs leading-relaxed ${
-                strat.hasHallucination
+                strat.answerWrong
                   ? 'border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]'
                   : 'border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)]'
               }`}
             >
-              {strat.hasHallucination ? (
+              {strat.answerWrong ? (
                 <FileWarning className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
@@ -189,9 +198,9 @@ export function RagXrayLab({ onComplete, completed }: RagXrayLabProps) {
               <span>{strat.diagnosis}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>启示：绝大多数“大模型幻觉”，根本原因都在文档版本管理与元数据过滤缺失。</span>
+            <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>启示：在企业知识库场景，许多“幻觉”源于检索层——文档版本管理与元数据过滤缺失；而模型自身的编造与推理错误同样需要单独评测。</span>
             </div>
           </div>
         </motion.div>

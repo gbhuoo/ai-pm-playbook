@@ -9,14 +9,22 @@ interface IronTriangleLabProps {
   completed: boolean
 }
 
-const HUMAN_BENCHMARK = 6.5
-const HUMAN_REVIEW_UNIT = 2.0
-const MONITORING_FIXED = 0.22
+const HUMAN_BENCHMARK = 6.5 // 教学模拟数据：纯人工处理单均成本
+const TAKEOVER_UNIT = HUMAN_BENCHMARK // 被接管的工单按纯人工全额计，AI 已产生成本不退
+
+function formatAnnualUsd(amount: number): string {
+  const sign = amount >= 0 ? '+' : '-'
+  const abs = Math.abs(amount)
+  if (abs >= 1_000_000) {
+    return `${sign}$${(abs / 1_000_000).toFixed(2)}M`
+  }
+  return `${sign}$${Math.round(abs / 1_000).toLocaleString()}K`
+}
 
 export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps) {
-  const [tierId, setTierId] = useState('distilled')
-  const [retryRate, setRetryRate] = useState(20)
-  const [reviewPct, setReviewPct] = useState(35)
+  const [tierId, setTierId] = useState('routed')
+  const [retryRate, setRetryRate] = useState(15)
+  const [reviewPct, setReviewPct] = useState(32)
   const [dailyVolume, setDailyVolume] = useState(800)
 
   const tier = MODEL_TIERS.find((t) => t.id === tierId) ?? MODEL_TIERS[1]
@@ -31,14 +39,24 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
 
   const calc = useMemo(() => {
     const tokenWithRetry = tier.tokenCostUsd * (1 + retryRate / 100)
-    const humanReviewCost = (reviewPct / 100) * HUMAN_REVIEW_UNIT
-    const totalPerTicket = tokenWithRetry + humanReviewCost + MONITORING_FIXED
+    const humanReviewCost = (reviewPct / 100) * TAKEOVER_UNIT
+    const fixedOpsCost = tier.fixedOpsUsd
+    const totalPerTicket = tokenWithRetry + humanReviewCost + fixedOpsCost
     const netSaving = HUMAN_BENCHMARK - totalPerTicket
     const annualSaving = netSaving * dailyVolume * 365
-    const effLatency = Math.round(tier.latencyMs * (1 + (retryRate / 100) * 0.6))
+    const effLatency = Math.round(tier.latencyMs * (1 + retryRate / 100))
     const status: 'healthy' | 'tight' | 'loss' =
       totalPerTicket < 3.2 ? 'healthy' : totalPerTicket <= HUMAN_BENCHMARK ? 'tight' : 'loss'
-    return { tokenWithRetry, humanReviewCost, totalPerTicket, netSaving, annualSaving, effLatency, status }
+    return {
+      tokenWithRetry,
+      humanReviewCost,
+      fixedOpsCost,
+      totalPerTicket,
+      netSaving,
+      annualSaving,
+      effLatency,
+      status,
+    }
   }, [tier, retryRate, reviewPct, dailyVolume])
 
   const maxBar = Math.max(HUMAN_BENCHMARK, calc.totalPerTicket) * 1.15
@@ -53,7 +71,10 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
               Lab 1 · AI 性能铁三角与单单盈亏红线
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              场景：<strong>ResolveFlow AI</strong> 人工平均成本 <strong>$6.50 / 单</strong>。切换模型档位并拖动重试率与人工审核比例，找出铁三角甜点区与倒挂红线。
+              场景：<strong>ResolveFlow AI</strong> 纯人工处理基准假设 <strong>$6.50 / 单</strong>。切换模型档位（含分层路由 80/20）并拖动重试率与人工接管比例，找出健康区、利润偏薄区与倒挂红线。
+            </p>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+              以下数字为教学模拟数据，不代表真实产品或行业基准。
             </p>
           </div>
           <button
@@ -118,12 +139,12 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
                 onChange={(e) => setRetryRate(Number(e.target.value))}
                 className="swiss-range"
               />
-              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">Prompt 不稳定或工具超时会把单单 Token 与耗时直接翻倍。</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">Prompt 不稳定或工具超时引发串行重试，100% 重试率会把单单 Token 与模型侧耗时直接翻倍。</p>
             </div>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between text-xs">
-                <label htmlFor="review-range" className="font-medium text-[var(--ink)]">人工审核 / 接管比例（按 $2.00/单 分摊）</label>
+                <label htmlFor="review-range" className="font-medium text-[var(--ink)]">人工接管比例（被接管工单按纯人工 $6.50/单 全额计，AI 已产生成本不退）</label>
                 <span className="font-mono font-semibold tabular-nums text-[var(--accent)]">{reviewPct}%</span>
               </div>
               <input
@@ -136,7 +157,7 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
                 onChange={(e) => setReviewPct(Number(e.target.value))}
                 className="swiss-range"
               />
-              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">决定 AI 产品能否盈利的最大变量往往不是 API 单价，而是人审率。</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">决定 AI 产品能否守住成本红线的最大杠杆往往不是 API 单价，而是人工接管比例。</p>
             </div>
 
             <div>
@@ -175,19 +196,19 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
                 </p>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
-                <p className="text-[11px] text-[var(--ink-muted)]">有效响应延迟</p>
+                <p className="text-[11px] text-[var(--ink-muted)]">模型侧响应延迟（不含人审等待）</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--ink)]">
                   {(calc.effLatency / 1000).toFixed(1)}s
                 </p>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
-                <p className="text-[11px] text-[var(--ink-muted)]">年化净节省估算</p>
+                <p className="text-[11px] text-[var(--ink-muted)]">年化成本变化估算</p>
                 <p
                   className={`mt-1 text-xl font-semibold tabular-nums ${
                     calc.annualSaving < 0 ? 'text-[var(--danger)]' : 'text-[var(--ok)]'
                   }`}
                 >
-                  {calc.annualSaving >= 0 ? '+' : '-'}${Math.abs(calc.annualSaving / 10000).toFixed(1)}万
+                  {formatAnnualUsd(calc.annualSaving)}
                 </p>
               </div>
             </div>
@@ -220,13 +241,13 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
                   animate={{ width: `${(calc.humanReviewCost / maxBar) * 100}%` }}
                   transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                   className="h-full bg-[var(--warn)]"
-                  title="人工复核分摊"
+                  title="人工接管全额分摊"
                 />
                 <motion.div
-                  animate={{ width: `${(MONITORING_FIXED / maxBar) * 100}%` }}
+                  animate={{ width: `${(calc.fixedOpsCost / maxBar) * 100}%` }}
                   transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                   className="h-full bg-[#0f172a]"
-                  title="监控与重训维护"
+                  title="监控、评测与维护分摊"
                 />
               </div>
 
@@ -235,10 +256,10 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)]" /> Token+重试 ${calc.tokenWithRetry.toFixed(2)}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-[var(--warn)]" /> 人审 ${calc.humanReviewCost.toFixed(2)}
+                  <span className="h-2 w-2 rounded-full bg-[var(--warn)]" /> 人工接管 ${calc.humanReviewCost.toFixed(2)}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-[#0f172a]" /> 监控维护 ${MONITORING_FIXED.toFixed(2)}
+                  <span className="h-2 w-2 rounded-full bg-[#0f172a]" /> 监控维护 ${calc.fixedOpsCost.toFixed(2)}
                 </span>
               </div>
             </div>
@@ -247,21 +268,21 @@ export function IronTriangleLab({ onComplete, completed }: IronTriangleLabProps)
               <div className="flex items-start gap-2 rounded-lg border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--danger)]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <strong>触发盈亏倒挂警报！</strong> 单单全成本已反超人工基准（$6.50）。请立即降级为更轻模型、压低重试率，或收敛范围至高置信 FAQ 子集。
+                  <strong>触发盈亏倒挂警报！</strong> 单单全成本已反超纯人工基准（$6.50）。请降低人工接管比例、压低重试率，改用分层路由或先收敛至高置信 FAQ 子集。
                 </span>
               </div>
             ) : calc.status === 'tight' ? (
               <div className="flex items-start gap-2 rounded-lg border border-[var(--warn)]/35 bg-[var(--warn-soft)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--warn)]">
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <strong>利润偏薄：</strong> 一旦模型涨价或长尾工单占比上升极易倒挂，建议尝试“蒸馏专属模型 + 大小模型分级路由”。
+                  <strong>利润偏薄：</strong> 一旦模型调价或长尾工单占比上升就容易倒挂。可尝试两种不同降本手段（可组合）：① <strong>分层路由 / 模型级联</strong>——按任务难度把常规请求分给轻量模型、疑难请求升级旗舰模型（无需训练）；② <strong>模型蒸馏</strong>——用大模型（教师）输出训练窄场景小模型（学生），需前期数据与训练投入，不等同于路由。
                 </span>
               </div>
             ) : (
               <div className="flex items-start gap-2 rounded-lg border border-[var(--ok)]/30 bg-[var(--ok-soft)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ok)]">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <strong>商业健康区：</strong> 净省 ${calc.netSaving.toFixed(2)} / 单（基准准确度参考 {tier.baseAccuracy}%）。提示：FAQ 求低延迟，复杂排错应切更高忠实度模型。
+                  <strong>商业健康区：</strong> 相对纯人工基准，单单成本降低 ${calc.netSaving.toFixed(2)} / 单（基准准确率参考 {tier.baseAccuracy}%，成本下降不等同于净毛利）。提示：高频 FAQ 看重低延迟，复杂排错需权衡更高准确率与人工兜底。
                 </span>
               </div>
             )}

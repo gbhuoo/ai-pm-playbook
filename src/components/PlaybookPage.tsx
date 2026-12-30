@@ -90,7 +90,7 @@ export function PlaybookPage({
           五件套剧本、周期冲刺与面试抽卡
         </h1>
         <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-          包含 13 项核心能力标准五件套闭环、双轨冲刺进度板与五维面试高频真题。
+          包含 5 域 × 13 项核心能力五件套闭环（本课程框架，改编自 SVPG 3×13）、双轨冲刺进度板与五维面试参考真题。
         </p>
       </div>
 
@@ -99,7 +99,7 @@ export function PlaybookPage({
         {[
           { id: 'skills' as const, label: '13 项五件套剧本' },
           { id: 'sprint' as const, label: '90 天 / 12 周冲刺板' },
-          { id: 'interview' as const, label: '五维面试权重与抽卡' },
+          { id: 'interview' as const, label: '五维面试参考权重与抽卡' },
         ].map((t) => (
           <button
             key={t.id}
@@ -164,6 +164,7 @@ export function PlaybookPage({
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs text-[var(--ink-secondary)]">
               当前分流 <strong className="text-[var(--ink)]">{routeInfo.label}（{routeInfo.persona}）</strong>
               ：优先攻克 <strong>{routeInfo.prioritySkills.join(' → ')}</strong>
+              <span className="text-[var(--ink-muted)]">（每期最多取前 3 项）</span>
             </div>
           )}
 
@@ -336,9 +337,14 @@ export function PlaybookPage({
           {/* 选中域时呈现 ResolveFlow AI 标杆范例 */}
           {activeDomainExample && (
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
-              <h3 className="text-sm font-semibold text-[var(--ink)]">
-                标杆交付范例 · {activeDomainExample.exampleTitle}
-              </h3>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h3 className="text-sm font-semibold text-[var(--ink)]">
+                  标杆交付范例 · {activeDomainExample.exampleTitle}
+                </h3>
+                <span className="text-[11px] text-[var(--ink-muted)]">
+                  （ResolveFlow AI 为虚构案例，所有金额、比例均为教学模拟数据）
+                </span>
+              </div>
               <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
                 {activeDomainExample.exampleSummary}
               </p>
@@ -424,9 +430,9 @@ export function PlaybookPage({
           {/* 五维权重可视化 */}
           <div className="space-y-4 lg:col-span-5">
             <div className="rounded-xl border border-[var(--border)] bg-white p-5">
-              <h2 className="text-[15px] font-semibold text-[var(--ink)]">AI PM 面试五维真实权重</h2>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                海外 47 人高薪 Offer 复盘数据：切勿把 90% 时间全砸在背技术八股上。
+              <h2 className="text-[15px] font-semibold text-[var(--ink)]">AI PM 面试五维参考权重</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                据 Aakash Gupta 公开分享的个人辅导经验（美国市场，47 位学员样本，存在幸存者偏差，与国内市场不可直接类比），他观察到面试评估的侧重大致为 35 / 20 / 15 / 15 / 10。本课程仅把它作为备考参考，不代表任何公司的真实招聘权重。
               </p>
               <div className="mt-4 space-y-3">
                 {INTERVIEW_WEIGHTS.map((w) => (
@@ -518,6 +524,9 @@ export function PlaybookPage({
                   让面试官追问这道题
                 </button>
               </div>
+              <p className="mt-4 border-t border-[var(--border)] pt-3 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                诚信与数据提示：情景题与示范案例中的业务数字均为教学模拟；真实面试（尤其是 Behavioral STAR 故事）务必使用你本人的真实经历与可验证数据。
+              </p>
             </div>
           </div>
         </div>

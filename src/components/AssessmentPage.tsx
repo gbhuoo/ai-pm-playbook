@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { AlertCircle, ArrowRight, CheckSquare, RotateCcw, Square } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, CheckSquare, Compass, RotateCcw, Square } from 'lucide-react'
 import {
   ANTI_INFLATION_CHECKS,
   ROUTES,
@@ -65,6 +65,39 @@ export function AssessmentPage({
   const checkedCount = ANTI_INFLATION_CHECKS.filter((c) => antiInflation[c.id]).length
   const hoveredSkill = hoveredIdx !== null ? SKILLS[hoveredIdx] : null
 
+  const highScoreSkills = useMemo(
+    () => SKILLS.filter((s) => (scores[s.id] ?? 5) >= 6),
+    [scores],
+  )
+  const expertScoreSkills = useMemo(
+    () => SKILLS.filter((s) => (scores[s.id] ?? 5) >= 8),
+    [scores],
+  )
+  const uncheckedChecks = useMemo(
+    () => ANTI_INFLATION_CHECKS.filter((c) => !antiInflation[c.id]),
+    [antiInflation],
+  )
+  const positiveTopGaps = useMemo(() => topGaps.filter((g) => g.gap > 0), [topGaps])
+
+  // 根据用户当前各项缺口计算 4 条路线的优先项平均正向缺口，得出透明的参考推荐
+  const recommendedRoute = useMemo(() => {
+    const gapMap = new Map(
+      SKILLS.map((s) => [s.id, Math.max(0, s.targets[targetLevel] - (scores[s.id] ?? 5))]),
+    )
+    let best: { route: (typeof ROUTES)[number]; avgGap: number } | null = null
+    for (const r of ROUTES) {
+      const sum = r.prioritySkills.reduce((acc, sid) => acc + (gapMap.get(sid) ?? 0), 0)
+      const avgGap = sum / r.prioritySkills.length
+      if (avgGap > 0 && (!best || avgGap > best.avgGap)) {
+        best = { route: r, avgGap }
+      }
+    }
+    return best
+  }, [scores, targetLevel])
+
+  const needsC3Calibration = !antiInflation['c3'] && highScoreSkills.length > 0
+  const needsExpertCalibration = !needsC3Calibration && checkedCount <= 1 && expertScoreSkills.length > 0
+
   return (
     <div className="space-y-9">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
@@ -73,7 +106,7 @@ export function AssessmentPage({
             13 项能力雷达自诊与分流
           </h1>
           <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-            拖动滑块评估当前真实水平（1–10 分），系统自动标红差距最大的 <strong>Top 3 短板</strong> 并匹配起跑路线。
+            拖动滑块评估当前水平（1–10 分），系统会标出差距最大的 <strong>Top 3 缺口</strong>，并在下方结合缺口给出起跑路线参考（可手动切换）。本量表为 5 域 × 13 项本课程框架，改编自 SVPG《Coaching Tools: The Assessment》（原版 3 支柱 × 13 项）。
           </p>
         </div>
 
@@ -105,17 +138,20 @@ export function AssessmentPage({
 
       {/* 防虚高 4 问校准条 */}
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-[var(--warn)]" />
             <h2 className="text-sm font-semibold text-[var(--ink)]">
-              自评防虚高 4 问（避免把“听过概念”当成“会做”）
+              自评前先自问 4 个校准问题（减少把“听过概念”当成“会做”的高估）
             </h2>
           </div>
           <span className="text-xs font-medium tabular-nums text-[var(--ink-secondary)]">
             已勾选 {checkedCount}/4
           </span>
         </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-muted)]">
+          以下 4 问为自查提醒，不会自动修改你的原始打分；自评难免偏差，建议对照三档行为标尺，请同事、导师或 AI 教练复核。
+        </p>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {ANTI_INFLATION_CHECKS.map((item) => {
             const on = Boolean(antiInflation[item.id])
@@ -140,6 +176,46 @@ export function AssessmentPage({
             )
           })}
         </div>
+
+        {/* 动态高估校准提醒卡片（自查提醒，不自动改分） */}
+        {needsC3Calibration && (
+          <div className="mt-3 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn-soft)]/70 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink)]">
+            <p className="font-semibold text-[var(--warn)]">
+              高估校准提醒（自查提醒，不自动修改你的原始打分）
+            </p>
+            <p className="mt-1 text-[var(--ink-secondary)]">
+              你尚未勾选第 3 问「经过真实脏数据或高压追问考验」，但有{' '}
+              <strong className="text-[var(--ink)]">{highScoreSkills.length} 项</strong>（
+              {highScoreSkills.map((s) => s.id).join('、')}）自评 ≥6 分。如果仅跑通过快乐路径 Demo，建议对照三档行为标尺将对应项复核至 5 分以下，或补充真实脏样本验证后再评。
+            </p>
+          </div>
+        )}
+        {needsExpertCalibration && (
+          <div className="mt-3 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn-soft)]/70 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink)]">
+            <p className="font-semibold text-[var(--warn)]">
+              高分证据核验提醒（自查提醒，不自动修改你的原始打分）
+            </p>
+            <p className="mt-1 text-[var(--ink-secondary)]">
+              当前仅勾选 {checkedCount}/4 项校准问题，但有{' '}
+              <strong className="text-[var(--ink)]">{expertScoreSkills.length} 项</strong>（
+              {expertScoreSkills.map((s) => s.id).join('、')}）处于专家档（8–10 分）。建议结合作品证据、无标准答案取舍与大白话高管解释重新复核。
+            </p>
+          </div>
+        )}
+        {!needsC3Calibration && !needsExpertCalibration && checkedCount === 4 && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--ok)]/30 bg-[var(--ok-soft)]/60 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ok)]" />
+            <span>
+              已完成全部 4 项证据自查（自查提醒，不自动修改原始打分）。仍建议对照三档标尺，请同事、导师或 AI 教练做一次交叉复核。
+            </span>
+          </div>
+        )}
+        {!needsC3Calibration && !needsExpertCalibration && checkedCount < 4 && (
+          <div className="mt-3 rounded-lg border border-[var(--border)] bg-white px-3.5 py-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            尚有 {uncheckedChecks.length} 项校准证据未勾选（例如：
+            {uncheckedChecks[0]?.text.slice(0, 22)}…），拖动高分滑块时请重点自查（自查提醒，不自动修改你的原始打分）。
+          </div>
+        )}
       </section>
 
       {/* 雷达图 + 滑块面板 */}
@@ -249,43 +325,53 @@ export function AssessmentPage({
 
             {/* Top 3 锁定行动 */}
             <div className="mt-5 border-t border-[var(--border)] pt-4">
-              <p className="text-xs font-semibold text-[var(--ink)]">本周期锁定 Top 3（严禁超过 3 项）</p>
-              <div className="mt-2.5 space-y-2">
-                {topGaps.map(({ skill, gap, current, target }, idx) => (
-                  <div
-                    key={skill.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-[var(--ink)]">
-                        #{idx + 1} · {skill.id} {skill.title}
-                      </p>
-                      <p className="text-[11px] tabular-nums text-[var(--ink-muted)]">
-                        {current} → {target}（差距 {gap > 0 ? `+${gap}` : '0'}）
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {skill.relatedLab && (
+              <p className="text-xs font-semibold text-[var(--ink)]">
+                {positiveTopGaps.length > 0
+                  ? '本周期锁定 Top 3 缺口（单周期建议不超过 3 项）'
+                  : '当前 13 项已全部达到该目标档位'}
+              </p>
+              {positiveTopGaps.length === 0 ? (
+                <div className="mt-2.5 rounded-lg border border-[var(--ok)]/30 bg-[var(--ok-soft)]/50 px-3 py-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  你当前自评在「{TARGET_LABELS[targetLevel]}」目标下已无正向缺口。可切换更高目标档位，或对照上方 4 个校准问题复核原始打分；下方仍可点击任意能力巩固练习。
+                </div>
+              ) : (
+                <div className="mt-2.5 space-y-2">
+                  {positiveTopGaps.map(({ skill, gap, current, target }, idx) => (
+                    <div
+                      key={skill.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-[var(--ink)]">
+                          #{idx + 1} · {skill.id} {skill.title}
+                        </p>
+                        <p className="text-[11px] tabular-nums text-[var(--ink-muted)]">
+                          {current} → {target}（缺口 +{gap}）
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {skill.relatedLab && (
+                          <button
+                            type="button"
+                            onClick={() => onJumpToLab(skill.relatedLab!)}
+                            className="rounded border border-[var(--border-strong)] bg-white px-2 py-1 text-[11px] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                          >
+                            实验
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onJumpToLab(skill.relatedLab!)}
-                          className="rounded border border-[var(--border-strong)] bg-white px-2 py-1 text-[11px] font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                          onClick={() => onJumpToSkill(skill.id)}
+                          className="inline-flex items-center gap-0.5 rounded bg-[var(--accent)] px-2 py-1 text-[11px] font-medium text-white hover:bg-[var(--accent-hover)]"
                         >
-                          实验
+                          开练
+                          <ArrowRight className="h-3 w-3" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onJumpToSkill(skill.id)}
-                        className="inline-flex items-center gap-0.5 rounded bg-[var(--accent)] px-2 py-1 text-[11px] font-medium text-white hover:bg-[var(--accent-hover)]"
-                      >
-                        开练
-                        <ArrowRight className="h-3 w-3" />
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -345,18 +431,46 @@ export function AssessmentPage({
 
       {/* 4 类人群精准分流 */}
       <section className="space-y-4 border-t border-[var(--border)] pt-8">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
-            认领你的起点分流路线
-          </h2>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            不同背景切入 AI PM，最怕“补错短板”。选中最接近你的起点，高亮推荐优先剧本：
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
+              认领你的起点分流路线
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+              不同背景切入 AI PM，最怕“补错短板”。选中最接近你背景的路线，或参考下方按你当前缺口分布计算出的参考路线：
+            </p>
+          </div>
         </div>
+
+        {recommendedRoute && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)]/45 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-[var(--ink-secondary)]">
+              <Compass className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <span>
+                按当前缺口分布的参考推荐：
+                <strong className="text-[var(--ink)]">
+                  {' '}
+                  {recommendedRoute.route.label} · {recommendedRoute.route.persona}
+                </strong>
+                （该路线优先项平均缺口 {recommendedRoute.avgGap.toFixed(1)} 分；系统不会自动覆盖你的手动选择）
+              </span>
+            </div>
+            {recommendedRoute.route.id !== selectedRoute && (
+              <button
+                type="button"
+                onClick={() => onRouteChange(recommendedRoute.route.id)}
+                className="shrink-0 rounded-md bg-[var(--accent)] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[var(--accent-hover)]"
+              >
+                切换为此参考路线
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ROUTES.map((r) => {
             const active = selectedRoute === r.id
+            const isRecommended = recommendedRoute?.route.id === r.id
             return (
               <div
                 key={r.id}
@@ -370,15 +484,22 @@ export function AssessmentPage({
                     : 'border-[var(--border)] bg-white hover:bg-[var(--surface)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[15px] font-semibold text-[var(--ink)]">
                     {r.label} · {r.persona}
                   </h3>
-                  {active && (
-                    <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-white">
-                      当前路线
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {isRecommended && (
+                      <span className="rounded-full border border-[var(--accent)]/40 bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+                        缺口参考推荐
+                      </span>
+                    )}
+                    {active && (
+                      <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-white">
+                        当前路线
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
                   <strong className="text-[var(--ink)]">优势：</strong>{r.strength}
@@ -389,6 +510,7 @@ export function AssessmentPage({
                 <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
                   <strong className="text-[var(--ink)]">优先剧本：</strong>
                   {r.prioritySkills.join(' → ')}
+                  <span className="text-[var(--ink-muted)]">（每期聚焦前 3 项）</span>
                 </p>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-muted)]">
                   作品突破口：{r.portfolioAngle}

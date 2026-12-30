@@ -73,7 +73,7 @@ export function Layout({
               </span>
             </button>
             <span className="hidden rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)] sm:inline-block">
-              通用版 V1.0
+              通用版 V1.1
             </span>
           </div>
 
@@ -140,9 +140,9 @@ export function Layout({
           </nav>
 
           <div className="mt-8 rounded-lg border border-[var(--border)] bg-white p-3.5">
-            <p className="text-xs font-semibold text-[var(--ink)]">贯通沙盒案例</p>
+            <p className="text-xs font-semibold text-[var(--ink)]">贯通沙盒案例（教学模拟）</p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              全站实验与范例统一围绕 <strong>ResolveFlow AI</strong>（B2B 客户支持智能分诊助手），帮你看透从立项到 Evals 上线的完整因果链。
+              全站实验与范例统一围绕虚构案例 <strong>ResolveFlow AI</strong>（B2B 客户支持智能分诊助手，相关数字均为教学模拟），帮你看透从立项到 Evals 上线的完整因果链。
             </p>
           </div>
         </aside>
@@ -195,8 +195,17 @@ export function Layout({
         </AnimatePresence>
 
         {/* 主内容区 */}
-        <main className="min-w-0 flex-1 px-4 py-7 sm:px-8 lg:px-10 lg:py-9">
-          <div className="mx-auto max-w-5xl">{children}</div>
+        <main className="flex min-h-[calc(100vh-3.5rem)] min-w-0 flex-1 flex-col px-4 py-7 sm:px-8 lg:px-10 lg:py-9">
+          <div className="mx-auto w-full max-w-5xl flex-1">{children}</div>
+          <footer className="mx-auto mt-12 w-full max-w-5xl border-t border-[var(--border)] pt-5 text-xs leading-relaxed text-[var(--ink-muted)]">
+            <p>
+              <strong className="font-medium text-[var(--ink-secondary)]">教学模拟数据声明：</strong>
+              本课程中 ResolveFlow AI 的所有业务数据、指标与金额（如 $6.50 人工单成本、答案正确率 54% → 96%、12% 幻觉率、$500 退款注入、大客 95% / 中小客户 62% 等）均为教学模拟数据，用于演示方法，不代表任何真实产品或行业基准。
+            </p>
+            <p className="mt-1.5 text-[11px]">
+              AI 产品经理实战 Playbook · 通用版 V1.1（2026-12-30 专业度审校修订版）
+            </p>
+          </footer>
         </main>
       </div>
     </div>
