@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 性能铁三角与模型蒸馏：守住 6.50 美元盈亏红线</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { OrthographicCamera, Vector3 } from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
+
+const SHOTS = [
+  [0, 6.2, "AI 性能铁三角", "质量、延迟、成本永远相互拉扯", "做 AI 产品永远绕不开铁三角：质量、延迟和成本三者彼此牵制，不可能全都要满格。"],
+  [6.2, 12.6, "隐性成本悄悄吞掉利润", "重试率 + 人工审核叠出账单炸弹", "真正吃掉毛利的往往不是单次调用费，而是失败重试率和人工兜底审核的隐性成本。"],
+  [12.6, 19.2, "全用旗舰模型 = 亏本倒挂", "单单 $7.80 击穿 $6.50 人工基准", "如果每张工单都硬塞旗舰大模型，单单全成本高达七点八美元，直接击穿六点五美元人工红线。"],
+  [19.2, 26.0, "分层路由 + 模型蒸馏", "80% 轻量快模型，20% 难单转旗舰", "聪明的解法是分层路由与蒸馏：八成常规工单走轻量小模型，只把二成疑难杂症交给旗舰。"],
+  [26.0, 32.2, "守住 $2.40 健康甜点区", "延迟减半，每单净省 $4.10", "最终单单成本压回二点四美元，响应更快、质量达标，每处理一单净赚四点一美元毛利空间。"],
+];
+
+const DUR = 32.2;
+const st = new ExplainerStage({
+  id: "iron-triangle-explainer",
+  title: document.title,
+  duration: DUR,
+  fps: 30,
+  bg: "#FFFFFF",
+  chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
+  events: [
+    [0.2, "pop"], [2.2, "click"], [4.0, "data_tick"],
+    [6.2, "whoosh"], [8.4, "data_tick"], [10.4, "click"],
+    [12.6, "whoosh"], [14.8, "sub_drop"], [16.8, "glitch"],
+    [19.2, "whoosh"], [21.2, "pop"], [23.6, "radar_ping"],
+    [26.0, "whoosh"], [28.2, "stamp"], [30.6, "chime"],
+  ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
+});
+
+st.meta.bgm = "editorial_pulse";
+st.meta.lang = "zh";
+st.meta.narration = SHOTS.map((s) => s[4]).join("");
+
+const c = st.ctx;
+const ink = "#0B1220", muted = "#475569", paper = "#FFFFFF";
+const accent = "#0B63F6", accentSoft = "#EEF4FF", ok = "#059669", okSoft = "#ECFDF5";
+const red = "#DC2626", redSoft = "#FEF2F2", amber = "#D97706", amberSoft = "#FFFBEB";
+const sans = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
+const mono = 'Menlo, "SFMono-Regular", Consolas, monospace';
+
+const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+const tmpV = new Vector3();
+function setIsoView(az = 0.74, el = 0.54) {
+  camera.position.setFromSphericalCoords(620, Math.PI / 2 - el, az);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+}
+function proj(x, y, z) {
+  tmpV.set(x, y, z).project(camera);
+  return [tmpV.x, -tmpV.y];
+}
+function paint(fill, stroke, w = 2) {
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); }
+}
+function poly(pts, fill, stroke, w = 2) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  if (fill) c.closePath();
+  paint(fill, stroke, w);
+}
+function grad(x1, y1, x2, y2, c1, c2) {
+  const g = c.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+function rbox(x, y, w, h, r, fill, stroke, lw = 2) {
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, r);
+  paint(fill, stroke, lw);
+}
+function contactShadow(x, y, rx, ry, alpha = 0.14) {
+  c.save();
+  c.translate(x + 8, y + 6);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(11,18,32,${alpha})`);
+  g.addColorStop(1, "rgba(11,18,32,0)");
+  c.scale(1, ry / rx);
+  c.beginPath(); c.arc(0, 0, rx, 0, TAU); c.fillStyle = g; c.fill();
+  c.restore();
+}
+function isoBlock(cx, cy, w, d, h, topCol, frontCol, sideCol, edgeCol, scale = 1, lift = 0) {
+  c.save();
+  c.translate(cx, cy - lift);
+  c.scale(scale, scale);
+  setIsoView(0.76, 0.50);
+  const s = 540;
+  const P = (x, y, z) => { const [px, py] = proj(x, y, z); return [px * s, py * s]; };
+  const ft = P(-w / 2, h, d / 2), rt = P(w / 2, h, d / 2), bk = P(w / 2, h, -d / 2), lt = P(-w / 2, h, -d / 2);
+  const fb = P(-w / 2, 0, d / 2), rb = P(w / 2, 0, d / 2), bb = P(w / 2, 0, -d / 2);
+  contactShadow(0, 12 + lift * 0.4, Math.max(w, d) * s * 0.62, Math.max(w, d) * s * 0.24, Math.max(0.05, 0.16 - lift * 0.0008));
+  poly([ft, rt, rb, fb], grad(...ft, ...rb, frontCol[0], frontCol[1]), edgeCol, 2.2);
+  poly([rt, bk, bb, rb], grad(...rt, ...bb, sideCol[0], sideCol[1]), edgeCol, 2.2);
+  poly([lt, bk, rt, ft], grad(...lt, ...rt, topCol[0], topCol[1]), edgeCol, 2.2);
+  poly([ft, rt, bk], null, "rgba(255,255,255,0.75)", 1.5);
+  c.restore();
+}
+function drawArrow(x1, y1, x2, y2, color, width = 3.5, dashed = false) {
+  c.save();
+  c.strokeStyle = color; c.lineWidth = width; c.lineCap = "round";
+  if (dashed) c.setLineDash([10, 8]);
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  c.setLineDash([]);
+  const ang = Math.atan2(y2 - y1, x2 - x1), head = 13;
+  c.fillStyle = color;
+  c.beginPath(); c.moveTo(x2, y2);
+  c.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+  c.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+  c.closePath(); c.fill();
+  c.restore();
+}
+
+const BLUE_T = ["#EBF4FF", "#BFDBFE"], BLUE_F = ["#60A5FA", "#0B63F6"], BLUE_S = ["#2563EB", "#1E40AF"];
+const WHITE_T = ["#FFFFFF", "#F1F5F9"], WHITE_F = ["#F8FAFC", "#CBD5E1"], WHITE_S = ["#E2E8F0", "#94A3B8"];
+const RED_T = ["#FEE2E2", "#FECACA"], RED_F = ["#F87171", "#DC2626"], RED_S = ["#DC2626", "#991B1B"];
+const GREEN_T = ["#ECFDF5", "#A7F3D0"], GREEN_F = ["#34D399", "#059669"], GREEN_S = ["#059669", "#047857"];
+const AMB_T = ["#FFFBEB", "#FDE68A"], AMB_F = ["#FBBF24", "#D97706"], AMB_S = ["#D97706", "#B45309"];
+
+function drawDotGrid() {
+  c.fillStyle = "#E2E8F0";
+  for (let x = 96; x < st.W; x += 64) {
+    for (let y = 212; y < st.H - 140; y += 64) {
+      c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill();
+    }
+  }
+}
+function drawTopBand(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const alpha = smoothstep(0, 0.35, t - shot[0]);
+  c.fillStyle = "#F8FAFC"; c.fillRect(0, 0, st.W, 168);
+  c.fillStyle = "#E2E8F0"; c.fillRect(0, 168, st.W, 2);
+  c.fillStyle = shot[0] === 12.6 ? red : shot[0] >= 19.2 && shot[0] < 26.0 ? accent : shot[0] >= 26.0 ? ok : ink;
+  c.fillRect(0, 0, 14, 168);
+
+  c.save(); c.globalAlpha = 0.25 + 0.75 * alpha;
+  st.drawText(shot[2], 84, 62, {
+    size: 48, maxWidth: 1200, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
+  });
+  st.drawText(shot[3], 84, 122, {
+    size: 31, maxWidth: 1120, weight: 500, align: "left", baseline: "middle",
+    color: shot[0] === 12.6 ? red : accent, family: sans, role: "subtitle",
+  });
+  c.restore();
+
+  const pct = clamp(t / DUR, 0, 1);
+  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 108, 340, 6);
+  c.fillStyle = shot[0] === 12.6 ? red : accent; c.fillRect(1480, 108, 340 * pct, 6);
+  st.drawText(`EP02 · 铁三角蒸馏 · ${SHOTS.indexOf(shot) + 1}/5`, 1820, 74, {
+    size: 21, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: muted, family: mono, role: "label",
+  });
+}
+function drawCaption(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const barY = st.H - 84;
+  rbox(st.W / 2, barY, 1380, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  st.drawText(shot[4], st.W / 2, barY + 1, {
+    size: 26, maxWidth: 1300, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
+  });
+}
+
+function drawRedline(y, label) {
+  c.save();
+  c.strokeStyle = red; c.lineWidth = 3.5; c.setLineDash([14, 10]);
+  c.beginPath(); c.moveTo(260, y); c.lineTo(1660, y); c.stroke();
+  c.setLineDash([]); c.restore();
+  rbox(1510, y - 34, 280, 44, 10, redSoft, red, 2);
+  st.drawText(label, 1510, y - 34, {
+    size: 20, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: red, family: mono, role: "label",
+  });
+}
+
+function drawScene(t) {
+  c.fillStyle = paper; c.fillRect(0, 0, st.W, st.H);
+  drawDotGrid();
+
+  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
+  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const lt = t - shot[0];
+  const breathe = Math.sin(t * 1.35) * 0.01;
+
+  st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.42) * 5, y: 0, shake: shotIdx === 2 && lt > 1.8 && lt < 2.6 ? 6 : 0, t }, () => {
+    if (shotIdx === 0) {
+      // 3D 三角形底座连接三根等距柱
+      const pts = [[540, 690], [960, 430], [1380, 690]];
+      c.save(); c.strokeStyle = "#CBD5E1"; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(540, 690); c.lineTo(960, 430); c.lineTo(1380, 690); c.closePath(); c.stroke(); c.restore();
+
+      const osc = Math.sin(t * 1.8) * 0.06;
+      isoBlock(540, 690, 0.27, 0.22, 0.28 + osc, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
+      isoBlock(960, 430, 0.27, 0.22, 0.24 - osc, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      isoBlock(1380, 690, 0.27, 0.22, 0.22 + osc * 0.7, AMB_T, AMB_F, AMB_S, "#92400E", 1, 0);
+
+      st.drawText("质量 Quality", 540, 782, {
+        size: 27, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+      st.drawText("延迟 Latency", 960, 520, {
+        size: 27, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+      st.drawText("成本 Cost", 1380, 782, {
+        size: 27, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: amber, family: sans, role: "node",
+      });
+
+      rbox(960, 770, 360, 56, 28, "#F8FAFC", "#CBD5E1", 2);
+      st.drawText("不可能三角 · 需动态权衡", 960, 770, {
+        size: 22, maxWidth: 330, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "callout",
+      });
+    }
+
+    if (shotIdx === 1) {
+      // 堆叠隐性成本柱
+      const layers = [
+        [0, 0.14, "Token 推理费", BLUE_T, BLUE_F, BLUE_S, "#1E3A8A"],
+        [82, 0.16, "失败重试开销", AMB_T, AMB_F, AMB_S, "#92400E"],
+        [176, 0.22, "人工审核兜底", RED_T, RED_F, RED_S, "#7F1D1D"],
+      ];
+      layers.forEach(([dy, h, label, T, F, S, E], i) => {
+        const sc = clamp(spring((lt - i * 0.45) / 0.55, 0.85, 1.0), 0, 1);
+        isoBlock(760, 740 - dy, 0.34, 0.26, h, T, F, S, E, 0.85 + 0.15 * sc, 0);
+        rbox(1270, 675 - dy, 340, 58, 12, "#F8FAFC", E, 2);
+        st.drawText(label, 1270, 675 - dy, {
+          size: 24, maxWidth: 310, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "label",
+        });
+        drawArrow(935, 675 - dy, 1095, 675 - dy, E, 3);
+      });
+      st.drawText("真实单单总成本 = 冰山上下叠加", 760, 825, {
+        size: 26, maxWidth: 460, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+    }
+
+    if (shotIdx === 2) {
+      // 旗舰硬怼击穿 $6.50 红线
+      drawRedline(495, "人工基准 $6.50 / 单");
+      const hFlag = lerp(0.18, 0.62, clamp(spring(lt / 0.8, 0.82, 1.0), 0, 1));
+      isoBlock(920, 760, 0.36, 0.28, hFlag, RED_T, RED_F, RED_S, "#7F1D1D", 1, 0);
+      st.drawText("$7.80 / 单", 920, 315, {
+        size: 62, maxWidth: 400, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+      });
+      st.drawText("全用旗舰大模型 · 倒挂亏 -$1.30", 920, 840, {
+        size: 27, maxWidth: 500, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "node",
+      });
+    }
+
+    if (shotIdx === 3) {
+      // 分层路由器：左工单流 -> 路由网关 -> 上 80% 轻量 / 下 20% 旗舰
+      isoBlock(330, 585, 0.24, 0.20, 0.14, WHITE_T, WHITE_F, WHITE_S, "#64748B", 1, 0);
+      st.drawText("海量工单流", 330, 672, {
+        size: 25, maxWidth: 230, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+
+      isoBlock(840, 585, 0.26, 0.22, 0.24, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, Math.sin(t * 2.2) * 8);
+      st.drawText("意图分层路由器", 840, 672, {
+        size: 26, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+
+      drawArrow(450, 560, 710, 560, accent, 4);
+      drawArrow(965, 520, 1285, 420, ok, 5);
+      drawArrow(965, 595, 1285, 700, amber, 3.5, true);
+
+      isoBlock(1460, 445, 0.28, 0.22, 0.16, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("80% 轻量蒸馏模型", 1460, 530, {
+        size: 25, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+
+      isoBlock(1460, 735, 0.24, 0.20, 0.16, AMB_T, AMB_F, AMB_S, "#92400E", 1, 0);
+      st.drawText("20% 旗舰精算兜底", 1460, 820, {
+        size: 25, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: amber, family: sans, role: "node",
+      });
+    }
+
+    if (shotIdx === 4) {
+      // 最终前后对比柱
+      drawRedline(495, "人工基准 $6.50 / 单");
+      isoBlock(640, 760, 0.30, 0.24, 0.56, RED_T, RED_F, RED_S, "#7F1D1D", 0.94, 0);
+      st.drawText("$7.80", 640, 355, {
+        size: 52, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+      });
+      st.drawText("优化前 · 亏损", 640, 840, {
+        size: 26, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: muted, family: sans, role: "node",
+      });
+
+      drawArrow(800, 625, 1080, 625, ok, 4.5);
+
+      const hOpt = lerp(0.56, 0.20, clamp(spring(lt / 0.8, 0.82, 1.0), 0, 1));
+      isoBlock(1250, 760, 0.30, 0.24, hOpt, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1.02, 0);
+      st.drawText("$2.40", 1250, 565, {
+        size: 56, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: ok, family: mono, role: "metric",
+      });
+      st.drawText("蒸馏后 · 净省 $4.10/单", 1250, 840, {
+        size: 26, maxWidth: 360, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+    }
+  });
+
+  drawTopBand(t);
+  drawCaption(t);
+}
+
+st.start(drawScene);
+</script>
+</body>
+</html>

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>FDE 现场发现与可构建抽象：防止 AI 产品退化成外包</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { OrthographicCamera, Vector3 } from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
+
+const SHOTS = [
+  [0, 6.2, "前线部署的头号陷阱", "把三个客户的需求做成三套烟囱", "去客户现场做前线部署，最容易掉进定制泥潭：每签一单，就堆出一套互不相通的脚本。"],
+  [6.2, 12.6, "外包化吞噬产品研发", "团队越忙，边际成本越高", "很快你的团队就会被定制工单淹没，看似收入增长，实则退化成毛利极低的外包项目组。"],
+  [12.6, 19.2, "可构建抽象棱镜", "连续 3 家共性痛点才进平台底座", "破局核心叫做可构建抽象：先驻场解决首客痛点，直到在三家客户身上验证共性，再抽进底座。"],
+  [19.2, 26.0, "共享内核 + 轻量配置", "一套平台规则服务十倍客户规模", "沉淀出共享平台内核，加上轻量参数配置层。新客户上线不再写代码，而是调模板开开关。"],
+  [26.0, 32.2, "把现场洞察变成复利", "FDE 的终极目标 = 让自己从现场毕业", "记住，优秀的前线部署工程师与产品经理，永远以标准化产品复利为终点，而不是守着定制。"],
+];
+
+const DUR = 32.2;
+const st = new ExplainerStage({
+  id: "fde-abstraction-explainer",
+  title: document.title,
+  duration: DUR,
+  fps: 30,
+  bg: "#FFFFFF",
+  chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
+  events: [
+    [0.2, "click"], [2.2, "pop"], [4.2, "data_tick"],
+    [6.2, "whoosh"], [8.4, "sub_drop"], [10.6, "glitch"],
+    [12.6, "whoosh"], [15.0, "radar_ping"], [17.4, "pop"],
+    [19.2, "whoosh"], [21.4, "click"], [23.8, "stamp"],
+    [26.0, "whoosh"], [28.4, "pop"], [30.6, "chime"],
+  ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
+});
+
+st.meta.bgm = "editorial_pulse";
+st.meta.lang = "zh";
+st.meta.narration = SHOTS.map((s) => s[4]).join("");
+
+const c = st.ctx;
+const ink = "#0B1220", muted = "#475569", paper = "#FFFFFF";
+const accent = "#0B63F6", accentSoft = "#EEF4FF", ok = "#059669", okSoft = "#ECFDF5";
+const red = "#DC2626", redSoft = "#FEF2F2", amber = "#D97706";
+const sans = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
+const mono = 'Menlo, "SFMono-Regular", Consolas, monospace';
+
+const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+const tmpV = new Vector3();
+function setIsoView(az = 0.74, el = 0.54) {
+  camera.position.setFromSphericalCoords(620, Math.PI / 2 - el, az);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+}
+function proj(x, y, z) {
+  tmpV.set(x, y, z).project(camera);
+  return [tmpV.x, -tmpV.y];
+}
+function paint(fill, stroke, w = 2) {
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); }
+}
+function poly(pts, fill, stroke, w = 2) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  if (fill) c.closePath();
+  paint(fill, stroke, w);
+}
+function grad(x1, y1, x2, y2, c1, c2) {
+  const g = c.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+function rbox(x, y, w, h, r, fill, stroke, lw = 2) {
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, r);
+  paint(fill, stroke, lw);
+}
+function contactShadow(x, y, rx, ry, alpha = 0.14) {
+  c.save(); c.translate(x + 8, y + 6);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(11,18,32,${alpha})`); g.addColorStop(1, "rgba(11,18,32,0)");
+  c.scale(1, ry / rx); c.beginPath(); c.arc(0, 0, rx, 0, TAU); c.fillStyle = g; c.fill();
+  c.restore();
+}
+function isoBlock(cx, cy, w, d, h, topCol, frontCol, sideCol, edgeCol, scale = 1, lift = 0) {
+  c.save(); c.translate(cx, cy - lift); c.scale(scale, scale);
+  setIsoView(0.76, 0.50);
+  const s = 540;
+  const P = (x, y, z) => { const [px, py] = proj(x, y, z); return [px * s, py * s]; };
+  const ft = P(-w / 2, h, d / 2), rt = P(w / 2, h, d / 2), bk = P(w / 2, h, -d / 2), lt = P(-w / 2, h, -d / 2);
+  const fb = P(-w / 2, 0, d / 2), rb = P(w / 2, 0, d / 2), bb = P(w / 2, 0, -d / 2);
+  contactShadow(0, 12 + lift * 0.4, Math.max(w, d) * s * 0.62, Math.max(w, d) * s * 0.24, 0.14);
+  poly([ft, rt, rb, fb], grad(...ft, ...rb, frontCol[0], frontCol[1]), edgeCol, 2.2);
+  poly([rt, bk, bb, rb], grad(...rt, ...bb, sideCol[0], sideCol[1]), edgeCol, 2.2);
+  poly([lt, bk, rt, ft], grad(...lt, ...rt, topCol[0], topCol[1]), edgeCol, 2.2);
+  c.restore();
+}
+function drawArrow(x1, y1, x2, y2, color, width = 3.5, dashed = false) {
+  c.save(); c.strokeStyle = color; c.lineWidth = width; c.lineCap = "round";
+  if (dashed) c.setLineDash([10, 8]);
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]);
+  const ang = Math.atan2(y2 - y1, x2 - x1), head = 13;
+  c.fillStyle = color;
+  c.beginPath(); c.moveTo(x2, y2);
+  c.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+  c.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+  c.closePath(); c.fill(); c.restore();
+}
+
+const BLUE_T = ["#EBF4FF", "#BFDBFE"], BLUE_F = ["#60A5FA", "#0B63F6"], BLUE_S = ["#2563EB", "#1E40AF"];
+const WHITE_T = ["#FFFFFF", "#F1F5F9"], WHITE_F = ["#F8FAFC", "#CBD5E1"], WHITE_S = ["#E2E8F0", "#94A3B8"];
+const RED_T = ["#FEE2E2", "#FECACA"], RED_F = ["#F87171", "#DC2626"], RED_S = ["#DC2626", "#991B1B"];
+const GREEN_T = ["#ECFDF5", "#A7F3D0"], GREEN_F = ["#34D399", "#059669"], GREEN_S = ["#059669", "#047857"];
+const AMB_T = ["#FFFBEB", "#FDE68A"], AMB_F = ["#FBBF24", "#D97706"], AMB_S = ["#D97706", "#B45309"];
+
+function drawDotGrid() {
+  c.fillStyle = "#E2E8F0";
+  for (let x = 96; x < st.W; x += 64) {
+    for (let y = 212; y < st.H - 140; y += 64) {
+      c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill();
+    }
+  }
+}
+function drawTopBand(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const alpha = smoothstep(0, 0.35, t - shot[0]);
+  c.fillStyle = "#F8FAFC"; c.fillRect(0, 0, st.W, 168);
+  c.fillStyle = "#E2E8F0"; c.fillRect(0, 168, st.W, 2);
+  c.fillStyle = shot[0] === 6.2 ? red : shot[0] >= 12.6 && shot[0] < 26.0 ? accent : shot[0] >= 26.0 ? ok : ink;
+  c.fillRect(0, 0, 14, 168);
+
+  c.save(); c.globalAlpha = 0.25 + 0.75 * alpha;
+  st.drawText(shot[2], 84, 62, {
+    size: 48, maxWidth: 1200, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
+  });
+  st.drawText(shot[3], 84, 122, {
+    size: 31, maxWidth: 1120, weight: 500, align: "left", baseline: "middle",
+    color: shot[0] === 6.2 ? red : accent, family: sans, role: "subtitle",
+  });
+  c.restore();
+
+  const pct = clamp(t / DUR, 0, 1);
+  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 108, 340, 6);
+  c.fillStyle = shot[0] === 6.2 ? red : accent; c.fillRect(1480, 108, 340 * pct, 6);
+  st.drawText(`EP06 · FDE 抽象 · ${SHOTS.indexOf(shot) + 1}/5`, 1820, 74, {
+    size: 21, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: muted, family: mono, role: "label",
+  });
+}
+function drawCaption(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const barY = st.H - 84;
+  rbox(st.W / 2, barY, 1380, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  st.drawText(shot[4], st.W / 2, barY + 1, {
+    size: 26, maxWidth: 1300, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
+  });
+}
+
+function drawScene(t) {
+  c.fillStyle = paper; c.fillRect(0, 0, st.W, st.H);
+  drawDotGrid();
+
+  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
+  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const lt = t - shot[0];
+  const breathe = Math.sin(t * 1.3) * 0.01;
+
+  st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.36) * 5, y: 0, shake: 0, t }, () => {
+    if (shotIdx === 0) {
+      // 3 个客户烟囱
+      const silos = [
+        [480, "客户 A 定制脚本", RED_T, RED_F, RED_S, "#7F1D1D", 0.24],
+        [960, "客户 B 专有工作流", AMB_T, AMB_F, AMB_S, "#92400E", 0.36],
+        [1440, "客户 C 临时补丁", RED_T, RED_F, RED_S, "#7F1D1D", 0.28],
+      ];
+      silos.forEach(([x, label, T, F, S, E, h], i) => {
+        const sc = clamp(spring((lt - i * 0.3) / 0.55, 0.85, 1.0), 0, 1);
+        isoBlock(x, 690, 0.28, 0.23, h, T, F, S, E, 0.9 + 0.1 * sc, 0);
+        st.drawText(label, x, 780, {
+          size: 25, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+        });
+      });
+    }
+
+    if (shotIdx === 1) {
+      // 外包泥潭：边际成本越堆越高
+      [0, 1, 2, 3].forEach((i) => {
+        const h = 0.14 + i * 0.11;
+        const x = 420 + i * 355;
+        isoBlock(x, 730, 0.26, 0.22, h, RED_T, RED_F, RED_S, "#7F1D1D", 1, 0);
+        st.drawText(`第 ${i + 1} 单`, x, 815, {
+          size: 25, maxWidth: 200, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "node",
+        });
+      });
+      rbox(960, 325, 620, 74, 14, redSoft, red, 2.4);
+      st.drawText("维护工单线性膨胀 → 退化为低毛利外包", 960, 325, {
+        size: 26, maxWidth: 580, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+      });
+    }
+
+    if (shotIdx === 2) {
+      // 3 客痛点汇聚进中心棱镜（Buildable Abstractions）
+      const ys = [415, 575, 735];
+      ["客户 A", "客户 B", "客户 C"].forEach((lbl, i) => {
+        rbox(360, ys[i], 210, 62, 12, "#F8FAFC", "#64748B", 2);
+        st.drawText(lbl, 360, ys[i], {
+          size: 24, maxWidth: 190, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+        });
+        drawArrow(475, ys[i], 795, 575, accent, 3.5);
+      });
+
+      isoBlock(960, 635, 0.30, 0.25, 0.30, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, Math.sin(t * 2) * 8);
+      st.drawText("可构建抽象棱镜", 960, 725, {
+        size: 26, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+      rbox(960, 330, 340, 60, 12, accentSoft, accent, 2.2);
+      st.drawText("共性 ≥ 3 家才入底座", 960, 330, {
+        size: 22, maxWidth: 315, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "label",
+      });
+
+      drawArrow(1125, 575, 1345, 575, ok, 5);
+      isoBlock(1510, 635, 0.28, 0.23, 0.26, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("共享平台能力", 1510, 725, {
+        size: 26, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+    }
+
+    if (shotIdx === 3) {
+      // 底层共享内核（三段横向等距底座，视觉宽阔居中无尖角压字）+ 上层配置开关
+      [560, 960, 1360].forEach((x, i) => {
+        isoBlock(x, 695, 0.34, 0.24, 0.12, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
+        isoBlock(x, 495, 0.22, 0.18, 0.12, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, Math.sin(t * 2.2 + i) * 5);
+        rbox(x, 345, 240, 58, 12, okSoft, ok, 2);
+        st.drawText(`配置规则 0${i + 1}`, x, 345, {
+          size: 22, maxWidth: 220, weight: 700, align: "center", baseline: "middle", color: ok, family: mono, role: "label",
+        });
+        drawArrow(x, 515, x, 610, ok, 3.5);
+      });
+      rbox(960, 825, 680, 58, 12, accentSoft, accent, 2.2);
+      st.drawText("1 套共享平台内核（路由 / 权限 / 评测）", 960, 825, {
+        size: 25, maxWidth: 650, weight: 800, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+    }
+
+    if (shotIdx === 4) {
+      // 边际成本趋近零，规模化复利
+      [0, 1, 2, 3].forEach((i) => {
+        const h = lerp(0.18, 0.18 + i * 0.11, clamp(spring((lt - i * 0.2) / 0.6, 0.84, 1.0), 0, 1));
+        const x = 420 + i * 355;
+        isoBlock(x, 730, 0.26, 0.22, h, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+        st.drawText(`${(i + 1) * 3} 家复用`, x, 815, {
+          size: 25, maxWidth: 220, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+        });
+      });
+      rbox(960, 325, 650, 74, 14, okSoft, ok, 2.4);
+      st.drawText("1 套标准底座 → 边际交付成本收敛趋近于 0", 960, 325, {
+        size: 26, maxWidth: 610, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "callout",
+      });
+    }
+  });
+
+  drawTopBand(t);
+  drawCaption(t);
+}
+
+st.start(drawScene);
+</script>
+</body>
+</html>

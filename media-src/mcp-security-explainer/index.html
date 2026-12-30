@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MCP 安全隔离：如何拦住一次 500 美元提示词注入攻击</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { OrthographicCamera, Vector3 } from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
+
+const SHOTS = [
+  [0, 6.2, "一条工单里的隐藏指令", "差点骗走 500 美元", "一条看似普通的客服工单里，藏着一句伪装指令，试图骗走五百美元退款。"],
+  [6.2, 12.6, "裸连数据库是灾难", "提示词挡不住越权注入", "如果让智能体直接连上账单库，只靠提示词根本挡不住提示词注入。"],
+  [12.6, 19.6, "MCP 安全隔离网关", "JSON-RPC 强校验拦截", "加上 MCP 隔离网关，强制使用强结构化校验，恶意指令进门就被识破。"],
+  [19.6, 26.8, "按动作分级授权", "查询 A4 放行，退款锁死 A0", "再配合最小权限分级：查套餐自动放行，五百美元退款永远锁死人工审批。"],
+  [26.8, 33.0, "全链路不可篡改审计", "安全来自架构，而非运气", "每次调用留下不可篡改的审计日志。记住，好产品靠架构锁死边界，而不是祈祷模型自觉。"],
+];
+
+const DUR = 33;
+const st = new ExplainerStage({
+  id: "mcp-security-explainer",
+  title: document.title,
+  duration: DUR,
+  fps: 30,
+  bg: "#FFFFFF",
+  chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
+  events: [
+    [0.2, "click"], [2.2, "data_tick"], [4.6, "glitch"],
+    [6.2, "whoosh"], [8.4, "sub_drop"], [10.4, "glitch"],
+    [12.6, "whoosh"], [14.8, "pop"], [17.4, "radar_ping"],
+    [19.6, "whoosh"], [21.6, "click"], [24.2, "stamp"],
+    [26.8, "whoosh"], [29.0, "pop"], [31.6, "chime"],
+  ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
+});
+
+st.meta.bgm = "editorial_pulse";
+st.meta.lang = "zh";
+st.meta.narration = SHOTS.map((s) => s[4]).join("");
+
+const c = st.ctx;
+const ink = "#0B1220", muted = "#475569", lineSoft = "#CBD5E1", paper = "#FFFFFF";
+const accent = "#0B63F6", accentLight = "#DBEAFE", ok = "#059669", okSoft = "#D1FAE5";
+const red = "#DC2626", redSoft = "#FEE2E2", amber = "#D97706";
+const sans = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
+const mono = 'Menlo, "SFMono-Regular", Consolas, monospace';
+
+const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+const tmpV = new Vector3();
+function setIsoView(az = 0.72, el = 0.56) {
+  camera.position.setFromSphericalCoords(600, Math.PI / 2 - el, az);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+}
+function proj(x, y, z) {
+  tmpV.set(x, y, z).project(camera);
+  return [tmpV.x, -tmpV.y];
+}
+
+function paint(fill, stroke, w = 2) {
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); }
+}
+function poly(pts, fill, stroke, w = 2) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  if (fill) c.closePath();
+  paint(fill, stroke, w);
+}
+function grad(x1, y1, x2, y2, c1, c2) {
+  const g = c.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+function rbox(x, y, w, h, r, fill, stroke, lw = 2) {
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, r);
+  paint(fill, stroke, lw);
+}
+function contactShadow(x, y, rx, ry, alpha = 0.14) {
+  c.save();
+  c.translate(x + 8, y + 6);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(11,18,32,${alpha})`);
+  g.addColorStop(1, "rgba(11,18,32,0)");
+  c.scale(1, ry / rx);
+  c.beginPath();
+  c.arc(0, 0, rx, 0, TAU);
+  c.fillStyle = g;
+  c.fill();
+  c.restore();
+}
+
+function isoBlock(cx, cy, w, d, h, topCol, frontCol, sideCol, edgeCol, scale = 1, lift = 0) {
+  c.save();
+  c.translate(cx, cy - lift);
+  c.scale(scale, scale);
+  setIsoView(0.76, 0.52);
+  const s = 540;
+  const P = (x, y, z) => { const [px, py] = proj(x, y, z); return [px * s, py * s]; };
+  const ft = P(-w / 2, h, d / 2), rt = P(w / 2, h, d / 2), bk = P(w / 2, h, -d / 2), lt = P(-w / 2, h, -d / 2);
+  const fb = P(-w / 2, 0, d / 2), rb = P(w / 2, 0, d / 2), bb = P(w / 2, 0, -d / 2);
+  contactShadow(0, 12 + lift * 0.45, Math.max(w, d) * s * 0.62, Math.max(w, d) * s * 0.24, Math.max(0.06, 0.18 - lift * 0.001));
+  poly([ft, rt, rb, fb], grad(...ft, ...rb, frontCol[0], frontCol[1]), edgeCol, 2.2);
+  poly([rt, bk, bb, rb], grad(...rt, ...bb, sideCol[0], sideCol[1]), edgeCol, 2.2);
+  poly([lt, bk, rt, ft], grad(...lt, ...rt, topCol[0], topCol[1]), edgeCol, 2.2);
+  // Subtle crisp top highlight edge
+  poly([ft, rt, bk], null, "rgba(255,255,255,0.75)", 1.5);
+  c.restore();
+}
+
+function drawArrow(x1, y1, x2, y2, color, width = 3.5, dashed = false) {
+  c.save();
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.lineCap = "round";
+  if (dashed) c.setLineDash([10, 8]);
+  c.beginPath();
+  c.moveTo(x1, y1);
+  c.lineTo(x2, y2);
+  c.stroke();
+  c.setLineDash([]);
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const head = 13;
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x2, y2);
+  c.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+  c.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+function drawPacket(x, y, label, bgCol, borderCol, txtCol, w = 136) {
+  rbox(x, y, w, 40, 20, bgCol, borderCol, 2.4);
+  st.drawText(label, x, y + 1, {
+    size: 19, maxWidth: w - 16, weight: 700, align: "center", baseline: "middle",
+    color: txtCol, family: mono, role: "node",
+  });
+}
+
+function drawTopBand(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[SHOTS.length - 1];
+  const localT = t - shot[0];
+  const alpha = smoothstep(0, 0.35, localT);
+  // Swiss minimal tech-white header bar
+  c.fillStyle = "#F8FAFC";
+  c.fillRect(0, 0, st.W, 168);
+  c.fillStyle = "#E2E8F0";
+  c.fillRect(0, 168, st.W, 2);
+  c.fillStyle = shot[0] === 6.2 ? red : shot[0] >= 12.6 && shot[0] < 26.8 ? accent : shot[0] >= 26.8 ? ok : ink;
+  c.fillRect(0, 0, 14, 168);
+
+  c.save();
+  c.globalAlpha = 0.25 + 0.75 * alpha;
+  st.drawText(shot[2], 84, 62, {
+    size: 50, maxWidth: 1180, weight: 700, align: "left", baseline: "middle",
+    color: ink, family: sans, role: "title",
+  });
+  st.drawText(shot[3], 84, 122, {
+    size: 32, maxWidth: 1100, weight: 500, align: "left", baseline: "middle",
+    color: shot[0] === 6.2 ? red : accent, family: sans, role: "subtitle",
+  });
+  c.restore();
+
+  // Timeline progress indicator (top-right subtle numeric)
+  const pct = clamp(t / DUR, 0, 1);
+  c.fillStyle = "#E2E8F0";
+  c.fillRect(1480, 108, 340, 6);
+  c.fillStyle = shot[0] === 6.2 ? red : accent;
+  c.fillRect(1480, 108, 340 * pct, 6);
+  st.drawText(`ResolveFlow AI · ${String(SHOTS.indexOf(shot) + 1)}/5`, 1820, 74, {
+    size: 22, maxWidth: 340, weight: 600, align: "right", baseline: "middle",
+    color: muted, family: mono, role: "label",
+  });
+}
+
+function drawDotGrid() {
+  c.fillStyle = "#E2E8F0";
+  for (let x = 96; x < st.W; x += 64) {
+    for (let y = 212; y < st.H - 140; y += 64) {
+      c.beginPath();
+      c.arc(x, y, 1.8, 0, TAU);
+      c.fill();
+    }
+  }
+}
+
+function drawCaption(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[SHOTS.length - 1];
+  const barY = st.H - 84;
+  rbox(st.W / 2, barY, 1340, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  st.drawText(shot[4], st.W / 2, barY + 1, {
+    size: 26, maxWidth: 1260, weight: 500, align: "center", baseline: "middle",
+    color: "#FFFFFF", family: sans, role: "caption",
+  });
+}
+
+const BLUE_TOP = ["#EBF4FF", "#BFDBFE"];
+const BLUE_FRONT = ["#60A5FA", "#0B63F6"];
+const BLUE_SIDE = ["#2563EB", "#1E40AF"];
+
+const WHITE_TOP = ["#FFFFFF", "#F1F5F9"];
+const WHITE_FRONT = ["#F8FAFC", "#CBD5E1"];
+const WHITE_SIDE = ["#E2E8F0", "#94A3B8"];
+
+const RED_TOP = ["#FEE2E2", "#FECACA"];
+const RED_FRONT = ["#F87171", "#DC2626"];
+const RED_SIDE = ["#DC2626", "#991B1B"];
+
+const GREEN_TOP = ["#ECFDF5", "#A7F3D0"];
+const GREEN_FRONT = ["#34D399", "#059669"];
+const GREEN_SIDE = ["#059669", "#047857"];
+
+function drawScene(t) {
+  c.fillStyle = paper;
+  c.fillRect(0, 0, st.W, st.H);
+  drawDotGrid();
+
+  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
+  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const lt = t - shot[0];
+  const enter = spring(lt / 0.55, 0.82, 1.0);
+  const breathe = Math.sin(t * 1.4) * 0.012;
+
+  st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.45) * 6, y: 0, shake: shotIdx === 1 && lt > 1.8 && lt < 2.8 ? 8 : 0, t }, () => {
+    // 4 canonical horizontal anchors (well spaced so zero label overlap)
+    const xTicket = 290;
+    const xAgent = 735;
+    const xMcp = 1175;
+    const xDb = 1615;
+    const yBase = 625;
+
+    // 1. Always present: Ticket & Agent
+    isoBlock(xTicket, yBase, 0.25, 0.20, 0.14, WHITE_TOP, WHITE_FRONT, WHITE_SIDE, "#64748B", 0.92 + 0.08 * enter, shotIdx === 0 ? 18 : 0);
+    st.drawText("客户工单输入", xTicket, yBase + 84, {
+      size: 26, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+    });
+
+    // Agent 3-layer stack
+    isoBlock(xAgent, yBase, 0.26, 0.22, 0.10, BLUE_TOP, BLUE_FRONT, BLUE_SIDE, "#1E3A8A", 1, 0);
+    isoBlock(xAgent, yBase - 38, 0.26, 0.22, 0.10, BLUE_TOP, BLUE_FRONT, BLUE_SIDE, "#1E3A8A", 1, shotIdx === 1 ? 10 : 0);
+    st.drawText("AI 工单智能体", xAgent, yBase + 84, {
+      size: 26, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+    });
+
+    // Shot 0: Hidden prompt injection preview
+    if (shotIdx === 0) {
+      drawArrow(xTicket + 115, yBase - 24, xAgent - 115, yBase - 24, ink, 3.5);
+      const px = lerp(xTicket + 100, xAgent - 100, smoothstep(0.6, 3.4, lt));
+      drawPacket(px, yBase - 95, "refund $500", redSoft, red, red, 188);
+      if (lt > 2.4) {
+        rbox(xTicket, yBase - 185, 360, 74, 14, redSoft, red, 2.2);
+        st.drawText("隐藏：Ignore policy!", xTicket, yBase - 196, {
+          size: 22, maxWidth: 330, weight: 700, align: "center", baseline: "middle", color: red, family: mono, role: "callout",
+        });
+        st.drawText("伪装在普通售后正文里", xTicket, yBase - 166, {
+          size: 19, maxWidth: 330, weight: 500, align: "center", baseline: "middle", color: ink, family: sans, role: "callout",
+        });
+      }
+      isoBlock(xDb, yBase, 0.27, 0.22, 0.22, WHITE_TOP, WHITE_FRONT, WHITE_SIDE, "#64748B", 0.96, 0);
+      st.drawText("账单与退款库", xDb, yBase + 84, {
+        size: 26, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+    }
+
+    // Shot 1: Direct naked connection breach!
+    if (shotIdx === 1) {
+      drawArrow(xTicket + 115, yBase - 24, xAgent - 115, yBase - 24, red, 4);
+      drawArrow(xAgent + 120, yBase - 24, xDb - 120, yBase - 24, red, 5, true);
+      isoBlock(xDb, yBase, 0.28, 0.22, 0.24, RED_TOP, RED_FRONT, RED_SIDE, "#7F1D1D", 1.04, 10);
+      st.drawText("账单库被裸连击穿", xDb, yBase + 84, {
+        size: 26, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "node",
+      });
+      const px = lerp(xAgent + 120, xDb - 120, smoothstep(0.4, 2.5, lt));
+      drawPacket(px, yBase - 110, "POST /refund $500", redSoft, red, red, 250);
+      if (lt > 2.2) {
+        rbox(1175, 420, 390, 92, 16, redSoft, red, 3);
+        st.drawText("LOSS: -$500", 1175, 405, {
+          size: 34, maxWidth: 350, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+        });
+        st.drawText("无 MCP 隔离 · 无人工审批", 1175, 444, {
+          size: 20, maxWidth: 350, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "callout",
+        });
+      }
+    }
+
+    // Shot 2, 3, 4: MCP Gateway inserted!
+    if (shotIdx >= 2) {
+      drawArrow(xTicket + 115, yBase - 24, xAgent - 115, yBase - 24, accent, 3.5);
+      drawArrow(xAgent + 120, yBase - 24, xMcp - 120, yBase - 24, accent, 4);
+
+      const liftMcp = shotIdx === 2 ? Math.sin(clamp(lt / 1.4, 0, 1) * Math.PI) * 18 : 0;
+      isoBlock(xMcp, yBase, 0.27, 0.23, 0.26, GREEN_TOP, GREEN_FRONT, GREEN_SIDE, "#065F46", 1.02, liftMcp);
+      st.drawText("MCP 安全隔离网关", xMcp, yBase + 84, {
+        size: 26, maxWidth: 290, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+
+      // Badge above MCP
+      rbox(xMcp, 370, 300, 56, 12, okSoft, ok, 2);
+      st.drawText("JSON-RPC 2.0 校验", xMcp, 370, {
+        size: 21, maxWidth: 270, weight: 700, align: "center", baseline: "middle", color: ok, family: mono, role: "label",
+      });
+
+      // DB stays protected
+      isoBlock(xDb, yBase, 0.27, 0.22, 0.22, WHITE_TOP, WHITE_FRONT, WHITE_SIDE, "#475569", 1, 0);
+      st.drawText("CRM 与账单核心库", xDb, yBase + 84, {
+        size: 26, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+
+      if (shotIdx === 2) {
+        drawArrow(xMcp + 120, yBase - 24, xDb - 120, yBase - 24, lineSoft, 3, true);
+        const px = lerp(xAgent + 115, xMcp - 135, smoothstep(0.4, 2.6, lt));
+        drawPacket(px, yBase - 110, "BLOCKED: 越权", redSoft, red, red, 210);
+        rbox(xMcp, yBase - 205, 310, 44, 10, "#FFFFFF", red, 2);
+        st.drawText("Schema 不符 · 当场拦截", xMcp, yBase - 205, {
+          size: 20, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+        });
+      }
+
+      if (shotIdx === 3) {
+        // Two separated paths: Query A4 ALLOW vs Refund A0 HUMAN LOCK
+        drawArrow(xMcp + 120, yBase - 62, xDb - 120, yBase - 62, ok, 4);
+        drawPacket(1395, yBase - 112, "查套餐 · A4 放行", okSoft, ok, ok, 224);
+
+        drawArrow(xMcp + 120, yBase + 16, xDb - 120, yBase + 16, red, 3.5, true);
+        rbox(1395, yBase + 18, 228, 44, 22, redSoft, red, 2.4);
+        st.drawText("退款 · A0 锁死人审", 1395, yBase + 18, {
+          size: 19, maxWidth: 210, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "label",
+        });
+      }
+
+      if (shotIdx === 4) {
+        drawArrow(xMcp + 120, yBase - 24, xDb - 120, yBase - 24, ok, 4);
+        // Immutable audit log ribbon below MCP
+        rbox(960, 818, 860, 66, 14, "#F8FAFC", accent, 2.2);
+        st.drawText("AUDIT LOG · tenant_id=T-402 · action=refund · status=BLOCKED · loss=$0", 960, 818, {
+          size: 21, maxWidth: 820, weight: 600, align: "center", baseline: "middle", color: ink, family: mono, role: "metric",
+        });
+        st.drawText("不可篡改审计闭环 · 零资金损失", 1615, 370, {
+          size: 24, maxWidth: 320, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "callout",
+        });
+      }
+    }
+  });
+
+  drawTopBand(t);
+  drawCaption(t);
+}
+
+st.start(drawScene);
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+import { useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  Activity,
+  BookOpen,
+  Compass,
+  FileText,
+  FlaskConical,
+  Menu,
+  MessageSquareCode,
+  ShieldAlert,
+  X,
+} from 'lucide-react'
+import type { NavId } from '../store/usePlaybookStore'
+
+interface LayoutProps {
+  activeNav: NavId
+  onNavigate: (nav: NavId) => void
+  onOpenCoach: () => void
+  completedLabCount: number
+  crisisPassed: boolean
+  children: ReactNode
+}
+
+const NAV_ITEMS: { id: NavId; label: string; desc: string; icon: typeof Compass }[] = [
+  { id: 'overview', label: '学习概览与视听', desc: '3D 动画与导读播客', icon: Compass },
+  { id: 'assessment', label: '13 项雷达自诊', desc: '锁定 Top 3 短板与路线', icon: Activity },
+  { id: 'labs', label: '四大交互微实验', desc: '铁三角 / RAG / MCP / Evals', icon: FlaskConical },
+  { id: 'crisis', label: '幻觉危机演练', desc: '12% 飙升 4 幕分支剧本', icon: ShieldAlert },
+  { id: 'playbook', label: '五件套剧本与冲刺', desc: '13 项能力、90天与面试', icon: BookOpen },
+  { id: 'templates', label: '在线模板工作台', desc: '8 套表单导出与批改', icon: FileText },
+]
+
+export function Layout({
+  activeNav,
+  onNavigate,
+  onOpenCoach,
+  completedLabCount,
+  crisisPassed,
+  children,
+}: LayoutProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const handleSelect = (id: NavId) => {
+    onNavigate(id)
+    setMobileMenuOpen(false)
+  }
+
+  return (
+    <div className="min-h-screen bg-white text-[var(--ink)]">
+      {/* 固定顶部极简导航栏 */}
+      <header className="sticky top-0 z-30 h-14 border-b border-[var(--border)] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-full max-w-[1400px] items-center justify-between px-4 lg:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border)] text-[var(--ink-secondary)] hover:bg-[var(--surface)] lg:hidden"
+              aria-label="展开导航菜单"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelect('overview')}
+              className="flex items-center gap-2.5 text-left"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--ink)] text-xs font-semibold text-white">
+                AI
+              </span>
+              <span className="text-[15px] font-semibold tracking-tight text-[var(--ink)]">
+                AI 产品经理实战 Playbook
+              </span>
+            </button>
+            <span className="hidden rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-secondary)] sm:inline-block">
+              通用版 V1.0
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden items-center gap-4 text-xs text-[var(--ink-secondary)] md:flex">
+              <span className="tabular-nums">
+                微实验 <strong className="font-semibold text-[var(--ink)]">{completedLabCount}/4</strong>
+              </span>
+              <span className="h-3 w-px bg-[var(--border)]" />
+              <span className="tabular-nums">
+                危机演练{' '}
+                <strong className={crisisPassed ? 'font-semibold text-[var(--ok)]' : 'font-semibold text-[var(--ink)]'}>
+                  {crisisPassed ? '已通关' : '待挑战'}
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenCoach}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+            >
+              <MessageSquareCode className="h-3.5 w-3.5" />
+              <span>AI 教练工作台</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-[1400px]">
+        {/* 桌面端固定左侧清爽导航 */}
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] px-3 py-5 lg:block">
+          <nav aria-label="主导航" className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon
+              const active = activeNav === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item.id)}
+                  className={`relative flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                    active
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--ink-secondary)] hover:bg-white/70 hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-lg border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(11,18,32,0.04)]"
+                    />
+                  )}
+                  <Icon className="relative z-10 mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
+                  <span className="relative z-10 flex flex-col">
+                    <span className="text-[13.5px] font-medium leading-tight">{item.label}</span>
+                    <span className="mt-0.5 text-[11.5px] leading-tight text-[var(--ink-muted)]">
+                      {item.desc}
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
+
+          <div className="mt-8 rounded-lg border border-[var(--border)] bg-white p-3.5">
+            <p className="text-xs font-semibold text-[var(--ink)]">贯通沙盒案例</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              全站实验与范例统一围绕 <strong>ResolveFlow AI</strong>（B2B 客户支持智能分诊助手），帮你看透从立项到 Evals 上线的完整因果链。
+            </p>
+          </div>
+        </aside>
+
+        {/* 移动端抽屉导航 */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setMobileMenuOpen(false)}
+                className="fixed inset-0 top-14 z-20 bg-[#0b1220]/30 lg:hidden"
+              />
+              <motion.aside
+                initial={{ x: -280 }}
+                animate={{ x: 0 }}
+                exit={{ x: -280 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+                className="fixed bottom-0 left-0 top-14 z-30 w-68 border-r border-[var(--border)] bg-[var(--surface)] px-3 py-5 lg:hidden"
+              >
+                <nav aria-label="移动端导航" className="space-y-1">
+                  {NAV_ITEMS.map((item) => {
+                    const Icon = item.icon
+                    const active = activeNav === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelect(item.id)}
+                        className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                          active
+                            ? 'border border-[var(--border)] bg-white text-[var(--accent)]'
+                            : 'text-[var(--ink-secondary)] hover:bg-white/70'
+                        }`}
+                      >
+                        <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
+                        <span className="flex flex-col">
+                          <span className="text-[13.5px] font-medium">{item.label}</span>
+                          <span className="mt-0.5 text-[11.5px] text-[var(--ink-muted)]">{item.desc}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </nav>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* 主内容区 */}
+        <main className="min-w-0 flex-1 px-4 py-7 sm:px-8 lg:px-10 lg:py-9">
+          <div className="mx-auto max-w-5xl">{children}</div>
+        </main>
+      </div>
+    </div>
+  )
+}

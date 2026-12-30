@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HITL 数据飞轮与偏见防线：别被总体均分骗了</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { OrthographicCamera, Vector3 } from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
+
+const SHOTS = [
+  [0, 6.2, "总体准确率 89%，真稳了吗？", "看似健康的均分可能正在伤害小客户", "看板上总体准确率高达百分之八十九，但中小客户群体的投诉却在悄悄翻倍。"],
+  [6.2, 12.6, "辛普森悖论与群体盲区", "大客 95% 权重掩盖 SMB 62% 崩盘", "当大客户占了八成英文工单，大客百分之九十五的均分，会完全掩盖小客户跌到六十二的惨状。"],
+  [12.6, 19.2, "HITL 闭环数据飞轮", "线上日志 → 抽检标注 → 黄金评测集", "破解之道是人机协同数据飞轮：把失败日志送入人工抽检标注，持续沉淀成黄金评测集。"],
+  [19.2, 26.0, "双验证器 + 分层切片告警", "确定性精确校验与语义严重度双把关", "再搭上双验证器与分群体切片监控，任何长尾语言或小客户精度下滑都会立刻触发报警。"],
+  [26.0, 32.2, "双群体同步拉平 91%+", "公平与质量靠闭环，而不是事后道歉", "通过三阶段纠偏，大小客户准确率同步拉平到百分之九十一以上，这才是真正可靠的 AI。"],
+];
+
+const DUR = 32.2;
+const st = new ExplainerStage({
+  id: "hitl-flywheel-explainer",
+  title: document.title,
+  duration: DUR,
+  fps: 30,
+  bg: "#FFFFFF",
+  chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
+  events: [
+    [0.2, "pop"], [2.2, "data_tick"], [4.2, "glitch"],
+    [6.2, "whoosh"], [8.4, "sub_drop"], [10.6, "glitch"],
+    [12.6, "whoosh"], [15.0, "radar_ping"], [17.2, "click"],
+    [19.2, "whoosh"], [21.4, "pop"], [23.8, "stamp"],
+    [26.0, "whoosh"], [28.4, "pop"], [30.6, "chime"],
+  ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
+});
+
+st.meta.bgm = "editorial_pulse";
+st.meta.lang = "zh";
+st.meta.narration = SHOTS.map((s) => s[4]).join("");
+
+const c = st.ctx;
+const ink = "#0B1220", muted = "#475569", paper = "#FFFFFF";
+const accent = "#0B63F6", accentSoft = "#EEF4FF", ok = "#059669", okSoft = "#ECFDF5";
+const red = "#DC2626", redSoft = "#FEF2F2";
+const sans = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
+const mono = 'Menlo, "SFMono-Regular", Consolas, monospace';
+
+const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+const tmpV = new Vector3();
+function setIsoView(az = 0.74, el = 0.54) {
+  camera.position.setFromSphericalCoords(620, Math.PI / 2 - el, az);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+}
+function proj(x, y, z) {
+  tmpV.set(x, y, z).project(camera);
+  return [tmpV.x, -tmpV.y];
+}
+function paint(fill, stroke, w = 2) {
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); }
+}
+function poly(pts, fill, stroke, w = 2) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  if (fill) c.closePath();
+  paint(fill, stroke, w);
+}
+function grad(x1, y1, x2, y2, c1, c2) {
+  const g = c.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+function rbox(x, y, w, h, r, fill, stroke, lw = 2) {
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, r);
+  paint(fill, stroke, lw);
+}
+function contactShadow(x, y, rx, ry, alpha = 0.14) {
+  c.save(); c.translate(x + 8, y + 6);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(11,18,32,${alpha})`); g.addColorStop(1, "rgba(11,18,32,0)");
+  c.scale(1, ry / rx); c.beginPath(); c.arc(0, 0, rx, 0, TAU); c.fillStyle = g; c.fill();
+  c.restore();
+}
+function isoBlock(cx, cy, w, d, h, topCol, frontCol, sideCol, edgeCol, scale = 1, lift = 0) {
+  c.save(); c.translate(cx, cy - lift); c.scale(scale, scale);
+  setIsoView(0.76, 0.50);
+  const s = 540;
+  const P = (x, y, z) => { const [px, py] = proj(x, y, z); return [px * s, py * s]; };
+  const ft = P(-w / 2, h, d / 2), rt = P(w / 2, h, d / 2), bk = P(w / 2, h, -d / 2), lt = P(-w / 2, h, -d / 2);
+  const fb = P(-w / 2, 0, d / 2), rb = P(w / 2, 0, d / 2), bb = P(w / 2, 0, -d / 2);
+  contactShadow(0, 12 + lift * 0.4, Math.max(w, d) * s * 0.62, Math.max(w, d) * s * 0.24, 0.14);
+  poly([ft, rt, rb, fb], grad(...ft, ...rb, frontCol[0], frontCol[1]), edgeCol, 2.2);
+  poly([rt, bk, bb, rb], grad(...rt, ...bb, sideCol[0], sideCol[1]), edgeCol, 2.2);
+  poly([lt, bk, rt, ft], grad(...lt, ...rt, topCol[0], topCol[1]), edgeCol, 2.2);
+  c.restore();
+}
+function drawArrow(x1, y1, x2, y2, color, width = 3.5, dashed = false) {
+  c.save(); c.strokeStyle = color; c.lineWidth = width; c.lineCap = "round";
+  if (dashed) c.setLineDash([10, 8]);
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]);
+  const ang = Math.atan2(y2 - y1, x2 - x1), head = 13;
+  c.fillStyle = color;
+  c.beginPath(); c.moveTo(x2, y2);
+  c.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+  c.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+  c.closePath(); c.fill(); c.restore();
+}
+
+const BLUE_T = ["#EBF4FF", "#BFDBFE"], BLUE_F = ["#60A5FA", "#0B63F6"], BLUE_S = ["#2563EB", "#1E40AF"];
+const RED_T = ["#FEE2E2", "#FECACA"], RED_F = ["#F87171", "#DC2626"], RED_S = ["#DC2626", "#991B1B"];
+const GREEN_T = ["#ECFDF5", "#A7F3D0"], GREEN_F = ["#34D399", "#059669"], GREEN_S = ["#059669", "#047857"];
+
+function drawDotGrid() {
+  c.fillStyle = "#E2E8F0";
+  for (let x = 96; x < st.W; x += 64) {
+    for (let y = 212; y < st.H - 140; y += 64) {
+      c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill();
+    }
+  }
+}
+function drawTopBand(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const alpha = smoothstep(0, 0.35, t - shot[0]);
+  c.fillStyle = "#F8FAFC"; c.fillRect(0, 0, st.W, 168);
+  c.fillStyle = "#E2E8F0"; c.fillRect(0, 168, st.W, 2);
+  c.fillStyle = shot[0] === 6.2 ? red : shot[0] >= 12.6 && shot[0] < 26.0 ? accent : shot[0] >= 26.0 ? ok : ink;
+  c.fillRect(0, 0, 14, 168);
+
+  c.save(); c.globalAlpha = 0.25 + 0.75 * alpha;
+  st.drawText(shot[2], 84, 62, {
+    size: 48, maxWidth: 1200, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
+  });
+  st.drawText(shot[3], 84, 122, {
+    size: 31, maxWidth: 1120, weight: 500, align: "left", baseline: "middle",
+    color: shot[0] === 6.2 ? red : accent, family: sans, role: "subtitle",
+  });
+  c.restore();
+
+  const pct = clamp(t / DUR, 0, 1);
+  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 108, 340, 6);
+  c.fillStyle = shot[0] === 6.2 ? red : accent; c.fillRect(1480, 108, 340 * pct, 6);
+  st.drawText(`EP05 · 飞轮与偏见 · ${SHOTS.indexOf(shot) + 1}/5`, 1820, 74, {
+    size: 21, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: muted, family: mono, role: "label",
+  });
+}
+function drawCaption(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const barY = st.H - 84;
+  rbox(st.W / 2, barY, 1380, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  st.drawText(shot[4], st.W / 2, barY + 1, {
+    size: 26, maxWidth: 1300, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
+  });
+}
+
+function drawScene(t) {
+  c.fillStyle = paper; c.fillRect(0, 0, st.W, st.H);
+  drawDotGrid();
+
+  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
+  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const lt = t - shot[0];
+  const breathe = Math.sin(t * 1.3) * 0.01;
+
+  st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.36) * 5, y: 0, shake: 0, t }, () => {
+    if (shotIdx === 0) {
+      // 看似光鲜的总体均分柱
+      isoBlock(960, 740, 0.42, 0.28, lerp(0.18, 0.56, clamp(spring(lt / 0.7, 0.84, 1.0), 0, 1)), GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("89%", 960, 345, {
+        size: 84, maxWidth: 320, weight: 800, align: "center", baseline: "middle", color: ok, family: mono, role: "metric",
+      });
+      st.drawText("全盘平均准确率（表面很美）", 960, 828, {
+        size: 27, maxWidth: 440, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+      if (lt > 2.2) {
+        rbox(1470, 505, 360, 76, 14, redSoft, red, 2.4);
+        st.drawText("SMB 投诉率悄悄翻倍 ↑", 1470, 505, {
+          size: 23, maxWidth: 330, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+        });
+      }
+    }
+
+    if (shotIdx === 1) {
+      // 拆开均分黑盒：大客 95% vs SMB 62%
+      isoBlock(640, 740, 0.32, 0.26, 0.62, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
+      st.drawText("95%", 640, 320, {
+        size: 72, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: accent, family: mono, role: "metric",
+      });
+      st.drawText("大客户英文工单（占 80%）", 640, 828, {
+        size: 26, maxWidth: 380, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+
+      isoBlock(1280, 740, 0.32, 0.26, 0.26, RED_T, RED_F, RED_S, "#7F1D1D", 1, 0);
+      st.drawText("62%", 1280, 535, {
+        size: 72, maxWidth: 280, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+      });
+      st.drawText("SMB 多语种工单（占 20%）", 1280, 828, {
+        size: 26, maxWidth: 390, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "node",
+      });
+
+      rbox(960, 420, 290, 62, 12, redSoft, red, 2.2);
+      st.drawText("差值达 33 个百分点！", 960, 420, {
+        size: 22, maxWidth: 270, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+      });
+    }
+
+    if (shotIdx === 2) {
+      // HITL 闭环 4 步飞轮
+      const cx = 960, cy = 545, rx = 390, ry = 170;
+      c.save(); c.strokeStyle = "#93C5FD"; c.lineWidth = 6; c.setLineDash([12, 10]);
+      c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); c.stroke(); c.setLineDash([]); c.restore();
+
+      const a = lt * 0.55;
+      c.beginPath(); c.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 13, 0, TAU);
+      paint(accent, "#FFFFFF", 3);
+
+      isoBlock(cx, cy + 32, 0.25, 0.21, 0.18, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, Math.sin(t * 2) * 7);
+      st.drawText("黄金评测集", cx, cy + 115, {
+        size: 25, maxWidth: 240, weight: 800, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+
+      const steps = [
+        [cx - rx, cy, "01 线上失败日志"],
+        [cx, cy - ry, "02 人工抽检标注"],
+        [cx + rx, cy, "03 规则回归校验"],
+        [cx, cy + ry + 56, "04 线上灰度更新"],
+      ];
+      steps.forEach(([x, y, txt]) => {
+        rbox(x, y, 270, 66, 16, accentSoft, accent, 2.4);
+        st.drawText(txt, x, y, {
+          size: 23, maxWidth: 245, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+        });
+      });
+    }
+
+    if (shotIdx === 3) {
+      // 双验证器 + 分层切片防线
+      isoBlock(490, 635, 0.29, 0.23, 0.20, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
+      st.drawText("确定性校验器", 490, 725, {
+        size: 26, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+      rbox(490, 395, 340, 66, 12, accentSoft, accent, 2);
+      st.drawText("引语精确匹配 · 防编造", 490, 395, {
+        size: 22, maxWidth: 315, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "label",
+      });
+
+      isoBlock(960, 635, 0.29, 0.23, 0.24, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("语义严重度判断", 960, 725, {
+        size: 26, maxWidth: 290, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+      rbox(960, 395, 340, 66, 12, okSoft, ok, 2);
+      st.drawText("预置 1–5 评分 · 降主观", 960, 395, {
+        size: 22, maxWidth: 315, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "label",
+      });
+
+      isoBlock(1430, 635, 0.29, 0.23, 0.20, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
+      st.drawText("分群体切片告警", 1430, 725, {
+        size: 26, maxWidth: 290, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+      rbox(1430, 395, 340, 66, 12, accentSoft, accent, 2);
+      st.drawText("大客 / SMB 独立看板", 1430, 395, {
+        size: 22, maxWidth: 315, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "label",
+      });
+    }
+
+    if (shotIdx === 4) {
+      // 拉平对比
+      const hSmb = lerp(0.26, 0.56, clamp(spring(lt / 0.85, 0.82, 1.0), 0, 1));
+      isoBlock(640, 740, 0.32, 0.26, 0.59, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("93%", 640, 335, {
+        size: 72, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: ok, family: mono, role: "metric",
+      });
+      st.drawText("大客户英文工单", 640, 828, {
+        size: 27, maxWidth: 320, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+
+      isoBlock(1280, 740, 0.32, 0.26, hSmb, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("91%", 1280, 360, {
+        size: 72, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: ok, family: mono, role: "metric",
+      });
+      st.drawText("SMB 多语种工单（+29%）", 1280, 828, {
+        size: 27, maxWidth: 380, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+
+      rbox(960, 560, 260, 58, 29, okSoft, ok, 2.2);
+      st.drawText("差值收敛 ≤ 2%", 960, 560, {
+        size: 22, maxWidth: 240, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "callout",
+      });
+    }
+  });
+
+  drawTopBand(t);
+  drawCaption(t);
+}
+
+st.start(drawScene);
+</script>
+</body>
+</html>

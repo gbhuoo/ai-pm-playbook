@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>X 光看 RAG：旧文档如何诱发 401 幻觉？</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import { OrthographicCamera, Vector3 } from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
+
+const SHOTS = [
+  [0, 6.2, "一个真实的 401 幻觉现场", "客户问签名头，AI 给出了废弃答案", "客户问 Webhook 报四零一怎么修，AI 却自信满满地吐出了一份早已废弃的旧规范。"],
+  [6.2, 12.6, "知识库里混放新旧文档", "2024 旧规与 2026 现行规范并存", "真相藏在底层文档柜里：二零二四年的旧版文档没有打标下线，和现行规范挤在一起。"],
+  [12.6, 19.2, "固定 512 字硬切截断", "语义破碎 + 旧文档闯入 Top-K", "再用固定长度硬切分，不仅腰斩了代码块，还让旧文档以极高相似度骗过了向量检索。"],
+  [19.2, 26.0, "元数据过滤闸门", "先锁 status=active，再做语义切块", "解法非常简单：在检索前加一道元数据过滤闸门，只允许现行文档进入语义分块检索。"],
+  [26.0, 32.2, "忠实度从 54% 跃升 96%", "先治数据脏乱，再谈换更大模型", "幻觉瞬间清零，忠实度从百分之五十四跳到九十六。记住，RAG 故障八成出在数据管道。"],
+];
+
+const DUR = 32.2;
+const st = new ExplainerStage({
+  id: "rag-xray-explainer",
+  title: document.title,
+  duration: DUR,
+  fps: 30,
+  bg: "#FFFFFF",
+  chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
+  events: [
+    [0.2, "click"], [2.4, "glitch"], [4.5, "sub_drop"],
+    [6.2, "whoosh"], [8.6, "paper_flip"], [10.6, "data_tick"],
+    [12.6, "whoosh"], [14.8, "glitch"], [17.0, "sub_drop"],
+    [19.2, "whoosh"], [21.4, "radar_ping"], [23.8, "stamp"],
+    [26.0, "whoosh"], [28.4, "pop"], [30.6, "chime"],
+  ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
+});
+
+st.meta.bgm = "editorial_pulse";
+st.meta.lang = "zh";
+st.meta.narration = SHOTS.map((s) => s[4]).join("");
+
+const c = st.ctx;
+const ink = "#0B1220", muted = "#475569", paper = "#FFFFFF";
+const accent = "#0B63F6", accentSoft = "#EEF4FF", ok = "#059669", okSoft = "#ECFDF5";
+const red = "#DC2626", redSoft = "#FEF2F2";
+const sans = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
+const mono = 'Menlo, "SFMono-Regular", Consolas, monospace';
+
+const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+const tmpV = new Vector3();
+function setIsoView(az = 0.74, el = 0.54) {
+  camera.position.setFromSphericalCoords(620, Math.PI / 2 - el, az);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+}
+function proj(x, y, z) {
+  tmpV.set(x, y, z).project(camera);
+  return [tmpV.x, -tmpV.y];
+}
+function paint(fill, stroke, w = 2) {
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); }
+}
+function poly(pts, fill, stroke, w = 2) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  if (fill) c.closePath();
+  paint(fill, stroke, w);
+}
+function grad(x1, y1, x2, y2, c1, c2) {
+  const g = c.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+function rbox(x, y, w, h, r, fill, stroke, lw = 2) {
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, r);
+  paint(fill, stroke, lw);
+}
+function contactShadow(x, y, rx, ry, alpha = 0.14) {
+  c.save();
+  c.translate(x + 8, y + 6);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(11,18,32,${alpha})`);
+  g.addColorStop(1, "rgba(11,18,32,0)");
+  c.scale(1, ry / rx);
+  c.beginPath(); c.arc(0, 0, rx, 0, TAU); c.fillStyle = g; c.fill();
+  c.restore();
+}
+function isoSlab(cx, cy, w, d, h, topCol, frontCol, sideCol, edgeCol, alpha = 1, lift = 0) {
+  c.save();
+  c.globalAlpha = alpha;
+  c.translate(cx, cy - lift);
+  setIsoView(0.76, 0.50);
+  const s = 540;
+  const P = (x, y, z) => { const [px, py] = proj(x, y, z); return [px * s, py * s]; };
+  const ft = P(-w / 2, h, d / 2), rt = P(w / 2, h, d / 2), bk = P(w / 2, h, -d / 2), lt = P(-w / 2, h, -d / 2);
+  const fb = P(-w / 2, 0, d / 2), rb = P(w / 2, 0, d / 2), bb = P(w / 2, 0, -d / 2);
+  contactShadow(0, 12 + lift * 0.35, Math.max(w, d) * s * 0.56, Math.max(w, d) * s * 0.22, 0.12);
+  poly([ft, rt, rb, fb], grad(...ft, ...rb, frontCol[0], frontCol[1]), edgeCol, 2.2);
+  poly([rt, bk, bb, rb], grad(...rt, ...bb, sideCol[0], sideCol[1]), edgeCol, 2.2);
+  poly([lt, bk, rt, ft], grad(...lt, ...rt, topCol[0], topCol[1]), edgeCol, 2.2);
+  c.restore();
+}
+function drawArrow(x1, y1, x2, y2, color, width = 3.5, dashed = false) {
+  c.save();
+  c.strokeStyle = color; c.lineWidth = width; c.lineCap = "round";
+  if (dashed) c.setLineDash([10, 8]);
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  c.setLineDash([]);
+  const ang = Math.atan2(y2 - y1, x2 - x1), head = 13;
+  c.fillStyle = color;
+  c.beginPath(); c.moveTo(x2, y2);
+  c.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+  c.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+  c.closePath(); c.fill();
+  c.restore();
+}
+
+const BLUE_T = ["#EBF4FF", "#BFDBFE"], BLUE_F = ["#60A5FA", "#0B63F6"], BLUE_S = ["#2563EB", "#1E40AF"];
+const WHITE_T = ["#FFFFFF", "#F1F5F9"], WHITE_F = ["#F8FAFC", "#CBD5E1"], WHITE_S = ["#E2E8F0", "#94A3B8"];
+const RED_T = ["#FEE2E2", "#FECACA"], RED_F = ["#F87171", "#DC2626"], RED_S = ["#DC2626", "#991B1B"];
+const GREEN_T = ["#ECFDF5", "#A7F3D0"], GREEN_F = ["#34D399", "#059669"], GREEN_S = ["#059669", "#047857"];
+
+function drawDotGrid() {
+  c.fillStyle = "#E2E8F0";
+  for (let x = 96; x < st.W; x += 64) {
+    for (let y = 212; y < st.H - 140; y += 64) {
+      c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill();
+    }
+  }
+}
+function drawTopBand(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const alpha = smoothstep(0, 0.35, t - shot[0]);
+  c.fillStyle = "#F8FAFC"; c.fillRect(0, 0, st.W, 168);
+  c.fillStyle = "#E2E8F0"; c.fillRect(0, 168, st.W, 2);
+  c.fillStyle = shot[0] === 12.6 ? red : shot[0] >= 19.2 && shot[0] < 26.0 ? accent : shot[0] >= 26.0 ? ok : ink;
+  c.fillRect(0, 0, 14, 168);
+
+  c.save(); c.globalAlpha = 0.25 + 0.75 * alpha;
+  st.drawText(shot[2], 84, 62, {
+    size: 48, maxWidth: 1200, weight: 700, align: "left", baseline: "middle", color: ink, family: sans, role: "title",
+  });
+  st.drawText(shot[3], 84, 122, {
+    size: 31, maxWidth: 1120, weight: 500, align: "left", baseline: "middle",
+    color: shot[0] === 12.6 ? red : accent, family: sans, role: "subtitle",
+  });
+  c.restore();
+
+  const pct = clamp(t / DUR, 0, 1);
+  c.fillStyle = "#E2E8F0"; c.fillRect(1480, 108, 340, 6);
+  c.fillStyle = shot[0] === 12.6 ? red : accent; c.fillRect(1480, 108, 340 * pct, 6);
+  st.drawText(`EP03 · RAG X 光 · ${SHOTS.indexOf(shot) + 1}/5`, 1820, 74, {
+    size: 21, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: muted, family: mono, role: "label",
+  });
+}
+function drawCaption(t) {
+  const shot = SHOTS.find((s) => t >= s[0] && t < s[1]) || SHOTS[4];
+  const barY = st.H - 84;
+  rbox(st.W / 2, barY, 1380, 64, 32, "rgba(11,18,32,0.92)", null, 0);
+  st.drawText(shot[4], st.W / 2, barY + 1, {
+    size: 26, maxWidth: 1300, weight: 500, align: "center", baseline: "middle", color: "#FFFFFF", family: sans, role: "caption",
+  });
+}
+
+function drawScene(t) {
+  c.fillStyle = paper; c.fillRect(0, 0, st.W, st.H);
+  drawDotGrid();
+
+  const shotIdx = Math.max(0, SHOTS.findIndex((s) => t >= s[0] && t < s[1]));
+  const shot = SHOTS[shotIdx] || SHOTS[4];
+  const lt = t - shot[0];
+  const breathe = Math.sin(t * 1.3) * 0.01;
+
+  st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.38) * 5, y: 0, shake: 0, t }, () => {
+    if (shotIdx === 0) {
+      // 问答卡片对撞
+      rbox(480, 560, 460, 190, 18, "#F8FAFC", accent, 2.4);
+      st.drawText("客户提问", 480, 515, {
+        size: 23, maxWidth: 400, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "label",
+      });
+      st.drawText("Webhook 签名报 401\n应该用什么请求头？", 480, 585, {
+        size: 26, maxWidth: 410, weight: 600, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      });
+
+      drawArrow(725, 560, 1115, 560, red, 4, true);
+
+      rbox(1390, 560, 500, 190, 18, redSoft, red, 2.8);
+      st.drawText("AI 幻觉回答（旧规范）", 1390, 515, {
+        size: 23, maxWidth: 440, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "label",
+      });
+      st.drawText("X-Legacy-Sign · MD5 加密", 1390, 585, {
+        size: 28, maxWidth: 450, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+      });
+    }
+
+    if (shotIdx === 1) {
+      // 透明层叠 3D 文档柜
+      const slabs = [
+        [680, "2024 旧版 · MD5（未下线）", RED_T, RED_F, RED_S, "#7F1D1D", red],
+        [560, "2025 过渡稿 · 部分过期", WHITE_T, WHITE_F, WHITE_S, "#64748B", muted],
+        [440, "2026 现行 · HMAC-SHA256", GREEN_T, GREEN_F, GREEN_S, "#065F46", ok],
+      ];
+      slabs.forEach(([y, label, T, F, S, E, txt], i) => {
+        const lift = Math.sin(t * 2 + i) * 5;
+        isoSlab(690, y, 0.44, 0.30, 0.08, T, F, S, E, 0.92, lift);
+        rbox(1310, y - 16, 460, 62, 12, "#F8FAFC", E, 2);
+        st.drawText(label, 1310, y - 16, {
+          size: 23, maxWidth: 430, weight: 700, align: "center", baseline: "middle", color: txt, family: sans, role: "label",
+        });
+        drawArrow(935, y - 16, 1070, y - 16, E, 2.8);
+      });
+    }
+
+    if (shotIdx === 2) {
+      // 512 字符硬切刀光 + 旧块侵入 Top-K
+      const cutX = 640;
+      isoSlab(430, 610, 0.30, 0.24, 0.14, GREEN_T, GREEN_F, GREEN_S, "#065F46", 0.92, 0);
+      isoSlab(860, 610, 0.30, 0.24, 0.14, RED_T, RED_F, RED_S, "#7F1D1D", 1, Math.sin(t * 5) * 4);
+      // Red slicing line
+      c.save(); c.strokeStyle = red; c.lineWidth = 4; c.setLineDash([12, 8]);
+      c.beginPath(); c.moveTo(cutX, 315); c.lineTo(cutX, 740); c.stroke(); c.setLineDash([]); c.restore();
+
+      rbox(cutX, 315, 290, 54, 10, redSoft, red, 2);
+      st.drawText("512 字符硬切 · 腰斩代码", cutX, 315, {
+        size: 21, maxWidth: 270, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+      });
+
+      drawArrow(1020, 580, 1245, 580, red, 4);
+      rbox(1480, 580, 420, 165, 16, redSoft, red, 2.6);
+      st.drawText("Top-K 检索污染", 1480, 535, {
+        size: 24, maxWidth: 380, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "label",
+      });
+      st.drawText("忠实度跌至 54%", 1480, 600, {
+        size: 38, maxWidth: 380, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+      });
+    }
+
+    if (shotIdx === 3) {
+      // 元数据过滤闸门
+      isoSlab(350, 680, 0.26, 0.20, 0.10, RED_T, RED_F, RED_S, "#7F1D1D", 0.55, 0);
+      st.drawText("2024 废弃文档", 350, 755, {
+        size: 24, maxWidth: 240, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "node",
+      });
+      isoSlab(350, 480, 0.26, 0.20, 0.10, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("2026 现行规范", 350, 555, {
+        size: 24, maxWidth: 240, weight: 700, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+
+      // Gate
+      isoSlab(900, 620, 0.28, 0.24, 0.30, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, Math.sin(t * 2) * 6);
+      rbox(900, 325, 360, 62, 12, accentSoft, accent, 2.2);
+      st.drawText("filter: status = active", 900, 325, {
+        size: 22, maxWidth: 330, weight: 700, align: "center", baseline: "middle", color: accent, family: mono, role: "label",
+      });
+      st.drawText("元数据过滤闸门", 900, 710, {
+        size: 26, maxWidth: 280, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      });
+
+      drawArrow(490, 650, 750, 620, red, 3, true);
+      drawArrow(490, 465, 750, 535, ok, 4.5);
+      drawArrow(1045, 555, 1310, 555, ok, 4.5);
+
+      isoSlab(1490, 590, 0.30, 0.24, 0.20, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1, 0);
+      st.drawText("语义分块纯净池", 1490, 680, {
+        size: 26, maxWidth: 290, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+    }
+
+    if (shotIdx === 4) {
+      // 忠实度跃升对比
+      const hOld = 0.28;
+      const hNew = lerp(0.28, 0.62, clamp(spring(lt / 0.85, 0.82, 1.0), 0, 1));
+      isoSlab(630, 750, 0.30, 0.24, hOld, RED_T, RED_F, RED_S, "#7F1D1D", 0.9, 0);
+      st.drawText("54%", 630, 515, {
+        size: 62, maxWidth: 240, weight: 800, align: "center", baseline: "middle", color: red, family: mono, role: "metric",
+      });
+      st.drawText("无过滤硬切", 630, 835, {
+        size: 27, maxWidth: 260, weight: 700, align: "center", baseline: "middle", color: muted, family: sans, role: "node",
+      });
+
+      drawArrow(800, 625, 1085, 625, ok, 5);
+
+      isoSlab(1265, 750, 0.30, 0.24, hNew, GREEN_T, GREEN_F, GREEN_S, "#065F46", 1.02, 0);
+      st.drawText("96%", 1265, 330, {
+        size: 72, maxWidth: 260, weight: 800, align: "center", baseline: "middle", color: ok, family: mono, role: "metric",
+      });
+      st.drawText("元数据过滤 + 语义分块", 1265, 835, {
+        size: 27, maxWidth: 380, weight: 800, align: "center", baseline: "middle", color: ok, family: sans, role: "node",
+      });
+    }
+  });
+
+  drawTopBand(t);
+  drawCaption(t);
+}
+
+st.start(drawScene);
+</script>
+</body>
+</html>
