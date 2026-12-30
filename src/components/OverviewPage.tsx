@@ -88,12 +88,10 @@ export function OverviewPage({
         className="border-b border-[var(--border)] pb-8"
       >
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-[var(--ink)] sm:text-[2.5rem] sm:leading-[1.15]">
-          别把 AI 产品经理学成名词百科，
-          <br className="hidden sm:block" />
-          在这里动手练出肌肉直觉。
+          AI 产品经理入门修炼
         </h1>
         <p className="mt-4 max-w-[68ch] text-[15.5px] leading-relaxed text-[var(--ink-secondary)]">
-          围绕通用 B2B 虚构沙盒案例 <strong>ResolveFlow AI</strong>（V1.1 修订版，业务数字均为教学模拟），通过「6 集 3D 原理微课 → 4 大交互微实验 → 教学危机模拟演练 → 13 项五件套剧本 → AI 教练批改」闭环，帮助你从功能交付思维转向概率性 AI 产品设计与评估实践。
+          围绕通用 B2B 虚构沙盒案例 <strong>ResolveFlow AI</strong>（业务数字均为教学模拟），通过「6 集 3D 原理微课 → 4 大交互微实验 → 教学危机模拟演练 → 13 项五件套剧本 → AI 教练批改」闭环，帮助你从功能交付思维转向概率性 AI 产品设计与评估实践。
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
