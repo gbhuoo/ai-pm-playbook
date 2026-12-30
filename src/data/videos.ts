@@ -3,7 +3,7 @@ import type { DomainId } from './skills'
 
 export type VideoId = 'ep01' | 'ep02' | 'ep03' | 'ep04' | 'ep05' | 'ep06'
 
-export const MEDIA_VERSION = '1.1.1'
+export const MEDIA_VERSION = '1.1.2'
 
 export interface MicroVideo {
   id: VideoId

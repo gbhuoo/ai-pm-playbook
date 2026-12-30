@@ -231,7 +231,7 @@ export function OverviewPage({
               <h3 className="text-[14.5px] font-semibold">双人中文导读播客</h3>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              基于《AI 产品经理通用实战 Playbook V1.1》2026 数据更新精要生成的双人通勤音频导读（5:44，由 NotebookLM 语音合成）。
+              基于《AI 产品经理通用实战 Playbook》核心精要生成的双人通勤音频导读（4:55，由 NotebookLM 语音合成）。
             </p>
             {podcastSrc ? (
               <audio controls preload="metadata" src={podcastSrc} className="mt-4 w-full" />
