@@ -3,7 +3,7 @@ import type { DomainId } from './skills'
 
 export type VideoId = 'ep01' | 'ep02' | 'ep03' | 'ep04' | 'ep05' | 'ep06'
 
-export const MEDIA_VERSION = '1.1.0'
+export const MEDIA_VERSION = '1.1.1'
 
 export interface MicroVideo {
   id: VideoId
@@ -37,14 +37,14 @@ export const MICRO_VIDEOS: MicroVideo[] = [
   {
     id: 'ep01',
     ep: 'EP01',
-    title: '88% 组织在用 AI，为何只有 39% 见到利润影响？',
+    title: '89% 组织在用 AI，为何仅 37% 见到利润影响？',
     shortTitle: '价值悖论与成果飞轮',
-    subtitle: 'McKinsey 2025 调研：88% 常态用 AI，仅 39% 见 EBIT 影响（多数不足 5%）；动手前先过四大风险护盾',
-    duration: '0:50',
+    subtitle: 'McKinsey 2026 调研：89% 常态用 AI、80% 个人提效，仅 37% 见 EBIT 正向影响（高绩效者连续两年停在 6%）',
+    duration: '0:53',
     file: 'value-paradox-explainer.mp4',
     poster: 'value-paradox-explainer-poster.webp',
     srt: 'value-paradox-explainer.srt',
-    highlights: ['采用 vs 财务影响', 'Outcomes 成果飞轮', '四大风险护盾'],
+    highlights: ['个人提效 vs 企业利润', 'Outcomes 成果飞轮', '四大风险护盾'],
     domainId: 'd1',
     skillId: '1.1',
   },

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>88% 组织在用 AI，为何只有 39% 见到利润影响？</title>
+<title>89% 组织在用 AI，为何仅 37% 见到利润影响？</title>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
 </head>
 <body>
@@ -12,14 +12,14 @@ import { ExplainerStage } from "/core/runtime/stage.js";
 import { TAU, smoothstep, spring, lerp, clamp } from "/core/runtime/motion.js";
 
 const SHOTS = [
-  [0, 10.9, "88% 在用 AI，39% 见到利润影响", "McKinsey 2025 · 多数影响不足 EBIT 5%，仅约 6% 超 5%", "麦肯锡二零二五年调研：百分之八十八组织常态用 AI，仅百分之三十九报告利润影响，多数不到百分之五，约百分之六超百分之五。"],
-  [10.9, 20.7, "课程观点：警惕 Output 堆箱陷阱", "上线功能多，未解业务问题等于白忙", "本课程认为，不少团队陷入产出陷阱：模型接了不少，演示很炫，却只是堆功能箱子，未触达业务流程。"],
-  [20.7, 30.4, "转向 Outcomes 成果飞轮", "以客户问题、工作流重构与指标闭环驱动", "高绩效者会重构工作流并由高层推动；落到产品上，就是转向成果飞轮，先钉死业务指标再用反馈迭代。"],
-  [30.4, 39.5, "先过四大风险护盾（SVPG）", "探索阶段同步验证价值、可用性、可行性与商业性", "动手写代码前，先在探索阶段同步验证价值、可用性、可行性与商业可行性四大风险护盾。"],
-  [39.5, 50.0, "课程观点：价值交付核心公式", "高频业务痛点 × 可控任务闭环 = 可衡量业务收益", "这是本课程的核心观点：高频业务痛点乘以可控任务闭环，才更有机会把 AI 采用转化为业务收益。"],
+  [0, 13.1, "89% 在用 AI，仅 37% 见利润影响", "McKinsey 2026 · 80% 个人提效，AI 高绩效者连续两年停在 6%", "麦肯锡二零二六年八月调研：百分之八十九组织常态用 AI、八成个人提效，但仅百分之三十七见企业利润正向影响，高绩效者连续两年停在百分之六。"],
+  [13.1, 23.1, "课程观点：警惕 Output 堆箱陷阱", "上线功能多，未重构流程等于白忙", "本课程认为，不少团队陷入产出陷阱：模型接了不少，演示很炫，却只是堆功能箱子，没有重构核心业务流程。"],
+  [23.1, 33.7, "转向 Outcomes 成果飞轮", "以客户问题、工作流重构与指标闭环驱动", "调研显示高绩效者会深度重构工作流与运营模式；落到产品上，就是转向成果飞轮，先钉死业务指标再用反馈迭代。"],
+  [33.7, 42.9, "先过四大风险护盾（SVPG）", "探索阶段同步验证价值、可用性、可行性与商业性", "动手写代码前，先在探索阶段同步验证价值、可用性、可行性与商业可行性四大风险护盾。"],
+  [42.9, 53.4, "课程观点：价值交付核心公式", "高频业务痛点 × 可控任务闭环 = 可衡量业务收益", "这是本课程的核心观点：高频业务痛点乘以可控任务闭环，才更有机会把个人提效转化为企业利润收益。"],
 ];
 
-const DUR = 50.0;
+const DUR = 53.4;
 const st = new ExplainerStage({
   id: "value-paradox-explainer",
   title: document.title,
@@ -28,11 +28,11 @@ const st = new ExplainerStage({
   bg: "#FFFFFF",
   chapters: SHOTS.map(([start, end, title]) => ({ start, end, title })),
   events: [
-    [0.2, "pop"], [3.6, "data_tick"], [7.2, "sub_drop"],
-    [10.9, "whoosh"], [14.2, "click"], [17.4, "glitch"],
-    [20.7, "whoosh"], [24.0, "radar_ping"], [27.2, "pop"],
-    [30.4, "whoosh"], [32.8, "click"], [35.0, "click"], [37.2, "stamp"],
-    [39.5, "whoosh"], [43.2, "pop"], [48.2, "chime"],
+    [0.2, "pop"], [4.2, "data_tick"], [8.4, "sub_drop"],
+    [13.1, "whoosh"], [16.5, "click"], [19.8, "glitch"],
+    [23.1, "whoosh"], [26.8, "radar_ping"], [30.2, "pop"],
+    [33.7, "whoosh"], [36.0, "click"], [38.3, "click"], [40.6, "stamp"],
+    [42.9, "whoosh"], [46.8, "pop"], [51.5, "chime"],
   ].map(([t, sfx]) => ({ t, sfx, gain: sfx === "radar_ping" ? 0.45 : 0.65 })),
 });
 
@@ -168,7 +168,8 @@ function drawTopBand(t) {
   c.restore();
 
   const pct = clamp(t / DUR, 0, 1);
-  st.drawText("来源：McKinsey 2025", 1820, 36, {
+  const cornerLabel = shotIdx === 0 ? "来源：McKinsey 2026" : "方法框架 · 课程观点";
+  st.drawText(cornerLabel, 1820, 36, {
     size: 18, maxWidth: 340, weight: 600, align: "right", baseline: "middle", color: "#64748B", family: sans, role: "label",
   });
   st.drawText(`EP01 · 价值悖论 · ${shotIdx + 1}/5`, 1820, 78, {
@@ -198,36 +199,36 @@ function drawScene(t) {
 
   st.useCamera({ zoom: 1 + breathe, x: Math.sin(t * 0.4) * 5, y: 0, shake: 0, t }, () => {
     if (shotIdx === 0) {
-      // 双轨 3D 高度塔：88% 常态使用 vs 39% 报告 EBIT 有可衡量影响
-      const h88 = lerp(0.08, 0.66, clamp(e, 0, 1));
-      const h39 = lerp(0.08, 0.29, clamp(spring((lt - 0.35) / 0.65, 0.84, 1.0), 0, 1));
-      isoBlock(600, 720, 0.32, 0.26, h88, WHITE_T, WHITE_F, WHITE_S, "#64748B", 1, 0);
-      isoBlock(1320, 720, 0.32, 0.26, h39, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
+      // 双轨 3D 高度塔：89% 常态使用（80% 个人提效）vs 37% 报告企业 EBIT 正向影响
+      const h89 = lerp(0.08, 0.67, clamp(e, 0, 1));
+      const h37 = lerp(0.08, 0.28, clamp(spring((lt - 0.35) / 0.65, 0.84, 1.0), 0, 1));
+      isoBlock(600, 720, 0.32, 0.26, h89, WHITE_T, WHITE_F, WHITE_S, "#64748B", 1, 0);
+      isoBlock(1320, 720, 0.32, 0.26, h37, BLUE_T, BLUE_F, BLUE_S, "#1E3A8A", 1, 0);
 
-      st.drawText("88%", 600, 305, {
+      st.drawText("89%", 600, 302, {
         size: 76, maxWidth: 320, weight: 800, align: "center", baseline: "middle", color: muted, family: mono, role: "metric",
       });
-      st.drawText("至少一个职能常态化使用", 600, 808, {
-        size: 26, maxWidth: 360, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
+      st.drawText("组织常态化使用（80% 个人提效）", 600, 808, {
+        size: 24, maxWidth: 420, weight: 700, align: "center", baseline: "middle", color: ink, family: sans, role: "node",
       });
 
-      st.drawText("39%", 1320, 495, {
+      st.drawText("37%", 1320, 498, {
         size: 76, maxWidth: 320, weight: 800, align: "center", baseline: "middle", color: accent, family: mono, role: "metric",
       });
-      st.drawText("报告 EBIT 有可衡量影响", 1320, 808, {
-        size: 26, maxWidth: 360, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
+      st.drawText("报告企业 EBIT 正向影响", 1320, 808, {
+        size: 25, maxWidth: 380, weight: 700, align: "center", baseline: "middle", color: accent, family: sans, role: "node",
       });
 
       if (lt > 2.4) {
         drawArrow(760, 465, 1150, 545, red, 4, true);
-        rbox(960, 395, 380, 66, 12, redSoft, red, 2.2);
-        st.drawText("采用 ≠ 财务影响（约 6% 超 5%）", 960, 395, {
-          size: 21, maxWidth: 350, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
+        rbox(960, 395, 420, 66, 12, redSoft, red, 2.2);
+        st.drawText("个人提效 ≠ 企业利润（仅 6% 超 5%）", 960, 395, {
+          size: 20, maxWidth: 390, weight: 700, align: "center", baseline: "middle", color: red, family: sans, role: "callout",
         });
       }
 
-      st.drawText("来源：McKinsey《The State of AI in 2025》（2025-11）· 其余受访者尚未见 EBIT 影响", 960, 882, {
-        size: 20, maxWidth: 1200, weight: 500, align: "center", baseline: "middle", color: muted, family: sans, role: "label",
+      st.drawText("来源：McKinsey《The State of AI in 2026: On the Road to ROI》（2026-08）· 连续两年陷入 ROI 平台期", 960, 882, {
+        size: 19, maxWidth: 1360, weight: 500, align: "center", baseline: "middle", color: muted, family: sans, role: "label",
       });
     }
 

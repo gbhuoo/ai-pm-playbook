@@ -5,8 +5,8 @@
 围绕纯行业通用 B2B 沙盒案例 **ResolveFlow AI**（客户支持智能分诊与工单协作助手），集 **「6 集 1080p 3D 原理微课 → 13 轴动态雷达自诊 → 4 大可玩交互微实验 → 4 幕幻觉危机剧本 → 13 项五件套剧本 → 8 套在线表单 → 6 位 AI 教练」** 于一体的开源交互学习平台。
 
 - **在线体验（GCP Always Free 公网部署）**：https://ai-pm-playbook-502082574140.us-central1.run.app
-- **60 秒平台宣传片（带 BGM / 无 BGM 双版）**：见 [GitHub Releases · v1.1.0](https://github.com/gbhuoo/ai-pm-playbook/releases/tag/v1.1.0)
-- **更新日志**：见 [CHANGELOG.md](./CHANGELOG.md)（V1.1 全面专业度审校与音视频重制说明）
+- **60 秒平台宣传片（带 BGM / 无 BGM 双版）**：见 [GitHub Releases · v1.1.1](https://github.com/gbhuoo/ai-pm-playbook/releases/tag/v1.1.1)
+- **更新日志**：见 [CHANGELOG.md](./CHANGELOG.md)（含 V1.1 全面专业度审校与 V1.1.1 McKinsey 2026 最新数据更新）
 - **开源协议**：[MIT License](./LICENSE)
 
 ---
@@ -23,18 +23,18 @@
 
 ## 核心模块
 
-1. **6 集纯代码 3D 原理微课剧场**（`public/media/`，源码位于 `media-src/`，1080p H.264 + 中文神经配音 + 拟音，合计约 24.6 MB）：
+1. **6 集纯代码 3D 原理微课剧场**（`public/media/`，源码位于 `media-src/`，1080p H.264 + 中文神经配音 + 拟音，合计约 24.9 MB）：
 
 | 集数 | 主题 | 核心痛点与隐喻 | 配套实验 / 域 | 时长 |
 | :--- | :--- | :--- | :--- | :--- |
-| EP01 | 88% 组织在用 AI，为何只有 39% 见到利润影响？ | McKinsey 2025 调研数据（多数不足 EBIT 5%，仅约 6% 超 5%）+ Output 堆箱 vs Outcomes 飞轮 + 四大风险 | 域一（Skill 1.1） | 0:50 |
+| EP01 | 89% 组织在用 AI，为何仅 37% 见到利润影响？ | McKinsey 2026 最新调研（80% 个人提效，AI 高绩效者连续两年停在 6%）+ Output 堆箱 vs Outcomes 飞轮 + 四大风险 | 域一（Skill 1.1） | 0:53 |
 | EP02 | AI 性能铁三角与分层路由：守住 `$6.50` 盈亏红线 | 重试率/人审叠加与 `80/20` 分层路由（轻量模型可用蒸馏获取），单单降本 `$4.10`（教学模拟） | Lab 1 铁三角 | 0:48 |
 | EP03 | X 光看 RAG：旧文档如何诱发 401 错答？ | 入库语义分块 + 查询 `status=active` 预过滤，对照现行规范答案正确率 `54% → 96%`（教学模拟） | Lab 2 RAG X 光 | 0:45 |
 | EP04 | MCP 工具权限与纵深防御：如何拦住一次 `$500` 提示词注入 | MCP 仅是连接协议、安全靠实现层：服务端 `tenant_id` 隔离 + 退款 `A0` 必须人工审批（课程刻度）+ 实现方审计 | Lab 3 MCP 攻防 | 0:49 |
 | EP05 | HITL 数据飞轮与偏见防线：别被总体均分骗了 | 均值掩盖（总体约 88%，大客 95% 掩盖 SMB 62%）与双验证器分层告警（教学模拟） | Lab 4 评测与偏见 | 0:45 |
 | EP06 | FDE 现场发现与可构建抽象：防止 AI 产品退化成外包 | ≥3 家客户验证共性再入平台底座（课程经验法则），共享内核 + 轻量配置持续降本（教学模拟） | 域五（Skill 5.1） | 0:47 |
 
-2. **双人中文导读播客**（`public/media/playbook-podcast.m4a`，5 分 45 秒，基于 V1.1 审校精要重制，适合通勤听读）。
+2. **双人中文导读播客**（`public/media/playbook-podcast.m4a`，5 分 44 秒，基于 2026 最新数据精要重制，适合通勤听读）。
 3. **13 轴动态 SVG 雷达自诊与分流**：含防虚高 4 问校准、入门 / 独立 PM / 资深 PM 三档目标、自动标红 Top 3 短板及 4 类成长路线。
 4. **4 大可玩交互微实验**（顶部均内嵌对应可折叠 3D 微课）：
    - **Lab 1 · 性能铁三角推演器**：联动测算单单全成本与 `$6.50` 盈亏红线；
@@ -114,7 +114,7 @@ npx firebase-tools deploy --only hosting
 ## 开源协议与声明
 
 - 本项目以 **[MIT License](./LICENSE)** 协议开源，欢迎自由学习、分享、二次开发与商业使用。
-- **ResolveFlow AI 的业务数据均为教学模拟；课程引用的外部调研均注明出处。** 除 EP01 引用的 McKinsey《The State of AI in 2025: Agents, innovation, and transformation》（2025 年 11 月，https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai ）调研数据外，平台内演示数据、工单与指标（如 `$6.50` 人工单成本、答案正确率 `54% → 96%`、`12%` 幻觉率、`$500` 退款注入、大客 `95%` / 中小客户 `62%` 等）均来自虚构教学案例 **ResolveFlow AI**，用于演示方法，不代表任何真实产品或行业基准，也不包含任何企业内部资料或真实客户信息。
+- **ResolveFlow AI 的业务数据均为教学模拟；课程引用的外部调研均注明出处。** 除 EP01 引用的 McKinsey《The State of AI in 2026: On the Road to ROI》（2026 年 8 月，https://www.mckinsey.com/capabilities/quantumblack/our-insights/the-state-of-ai ）调研数据外，平台内演示数据、工单与指标（如 `$6.50` 人工单成本、答案正确率 `54% → 96%`、`12%` 幻觉率、`$500` 退款注入、大客 `95%` / 中小客户 `62%` 等）均来自虚构教学案例 **ResolveFlow AI**，用于演示方法，不代表任何真实产品或行业基准，也不包含任何企业内部资料或真实客户信息。
 - `A0–A4`（自主度）、`R0–R4`（风险等级）为本课程的教学刻度，便于练习时统一表达，并非行业标准。
 - 代码以 MIT 协议开源；微课中的神经 TTS 配音、程序合成 BGM 与拟音随仓库提供用于学习，如需再分发或商用，请自行核实所用 TTS 服务的条款。
 - 欢迎提交 Issue 或 PR 共同完善（见 [CONTRIBUTING.md](./CONTRIBUTING.md)）。
